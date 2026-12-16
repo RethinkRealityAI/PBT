@@ -50,6 +50,9 @@ export const stats = {
   'stats.coachNotes': 'Coach notes',
   'stats.betterAlternative': 'Better alternative',
   'stats.reviewTranscript': 'Review the transcript',
+  /** Collapsed list under Coach notes: the library papers the feedback drew on. */
+  'stats.sources.toggle': 'Sources ({count})',
+  'stats.sources.note': 'The coaching above draws on these papers from the training library.',
 
   // Bottom CTAs
   'stats.cta.home': 'Home',

@@ -53,6 +53,7 @@ import { COLOR, DRIVER_KEYS, type DriverKey } from '../lib/tokens';
 import { fmtAgo } from '../lib/format';
 import { ENDED_REASON_LABELS, MODE_LABELS, humanize, labelOf, pushbackLabel } from '../lib/labels';
 import type { AdminSession } from '../data/types';
+import { scoreSourcesOf } from '../../../src/services/types';
 import { difficultyLabel, sessionDifficulty } from '../lib/difficulty';
 import { AdminDifficultyMeter } from '../primitives/DifficultyMeter';
 import type { SessionSummary } from '../../../src/shared/analytics/contract';
@@ -141,6 +142,9 @@ function readScoreReport(report: AdminSession['score_report']) {
     betterAlternative: str(r.betterAlternative),
     perDimensionNotes: (r.perDimensionNotes ?? {}) as Record<string, string>,
     keyMoments: Array.isArray(r.keyMoments) ? (r.keyMoments as Array<Record<string, unknown>>) : [],
+    // The papers the feedback drew on (scored from 2026-12-16). Shown to
+    // admins whatever the trainee-facing Sources flag says.
+    sources: scoreSourcesOf(r as { sources?: never }),
   };
 }
 
@@ -687,6 +691,16 @@ function OverviewTab({
       {scoring?.betterAlternative && !session.score_unavailable && (
         <Block label="Better alternative" italic>
           {scoring.betterAlternative}
+        </Block>
+      )}
+      {scoring && scoring.sources.length > 0 && !session.score_unavailable && (
+        <Block label="Sources the feedback drew on">
+          {scoring.sources.map((s) => (
+            <div key={s.citation}>
+              {s.citation}
+              {s.title ? ` · ${s.title}` : ''}
+            </div>
+          ))}
         </Block>
       )}
     </div>

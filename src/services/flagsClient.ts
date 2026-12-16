@@ -38,6 +38,7 @@ export type FlagKey =
   | 'component.home.library_card'
   | 'component.chat.coach_drawer'
   | 'component.stats.sentiment_chart'
+  | 'component.score.sources'
   | 'field.home.headline'
   | 'field.home.welcome_eyebrow'
   | 'scenario.cat.enabled';
@@ -68,6 +69,9 @@ export const FLAG_DEFAULTS: Record<FlagKey, unknown> = {
   // its old `false` default switched nothing; it is now the hints' off switch.
   'component.chat.coach_drawer': true,
   'component.stats.sentiment_chart': true,
+  // The collapsed Sources list under Coach notes (the papers the feedback
+  // drew on). Off: no list; the feedback itself never names authors.
+  'component.score.sources': true,
   'field.home.headline': '',
   'field.home.welcome_eyebrow': '',
   // Cat scenarios for trainees (the Dog | Cat switch on Build a scenario and

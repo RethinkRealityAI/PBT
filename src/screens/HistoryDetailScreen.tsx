@@ -21,6 +21,7 @@ import {
 import { getSelectedSessionId } from '../lib/selectedSession';
 import { emotionJourney } from '../features/scorecard/scorecardInsights';
 import { ResolutionJourney } from '../features/scorecard/ResolutionJourney';
+import { CoachSources } from '../features/scorecard/CoachSources';
 import { SessionFeedbackCard } from '../features/feedback/SessionFeedbackCard';
 import { isSessionRated } from '../features/feedback/useSessionFeedback';
 import { useLanguage } from '../app/providers/LanguageProvider';
@@ -322,6 +323,7 @@ function ScorecardView({ session }: { session: SessionRecord }) {
           <p style={{ margin: 0, fontSize: 14, fontStyle: 'italic', color: 'var(--pbt-text)' }}>
             "{report.betterAlternative}"
           </p>
+          <CoachSources report={report} />
         </Glass>
 
         {offerFeedback && (
