@@ -30,6 +30,7 @@ import type { EndedEarly } from '../../../src/shared/ai/contract';
 import { estimateCostUsd, estimateTokens } from '../../../src/shared/ai/telemetryHeuristics';
 import { DEFAULT_LOCALE, type Locale } from '../../../src/i18n/locales';
 import {
+  buildScoreSources,
   sanitizeExcellentExamples,
   type ChatMessage,
   type ScoreReport,
@@ -313,15 +314,20 @@ export async function scoreTranscript(
     // real score into "unavailable" in every consumer.
     const {
       scoreUnavailable: _neverFromModel,
+      sources: _sourcesNeverFromModel,
       excellentExamples: rawExamples,
       ...modelFields
     } = parsedOut as Record<string, unknown>;
     // Only the five known dimensions, as cleaned strings — an empty or
     // malformed answer stores nothing, and the scorecard hides the section.
     const excellentExamples = sanitizeExcellentExamples(rawExamples);
+    // The papers behind this feedback, from what the scorer was actually
+    // given. The critique names none of them; the scorecard lists these.
+    const sources = buildScoreSources(retrieved);
     return {
       ...modelFields,
       ...(excellentExamples ? { excellentExamples } : {}),
+      ...(sources ? { sources } : {}),
       ...dims,
       overall,
       band: bandFor(overall),

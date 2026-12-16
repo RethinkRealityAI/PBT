@@ -589,7 +589,7 @@ export function buildScoringSystemPrompt({
   const evidenceBlock = formatRetrievedBlock(
     retrieved,
     'EVIDENCE BASE',
-    'Peer-reviewed findings relevant to this conversation. Ground your coaching in them and cite as (Author, Year) in the critique when relevant.',
+    'Peer-reviewed findings relevant to this conversation. Ground your coaching in them, but write every field as plain ACT coaching: never name an author, a year, a journal, a study or "research" in the critique, notes, betterAlternative or examples. The trainee sees these papers listed separately under the feedback.',
     species,
   );
   // Quote the normalised share, not the raw config weight: `overall` is

@@ -41,6 +41,8 @@ export const stats: Record<keyof typeof enStats, string> = {
   'stats.coachNotes': 'Notes du coach',
   'stats.betterAlternative': 'Meilleure formulation',
   'stats.reviewTranscript': 'Revoir la transcription',
+  'stats.sources.toggle': 'Sources ({count})',
+  'stats.sources.note': 'Les conseils ci-dessus s’appuient sur ces articles de la bibliothèque de formation.',
 
   'stats.cta.home': 'Accueil',
   'stats.cta.runAgain': 'Refaire la séance',

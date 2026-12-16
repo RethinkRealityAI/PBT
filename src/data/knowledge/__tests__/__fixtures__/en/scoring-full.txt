@@ -93,7 +93,7 @@ Do NOT include an overall or band — those are computed from your dimension sco
   trainee sounds. Useful for spotting tone problems even when the score is OK.
 
 # EVIDENCE BASE
-Peer-reviewed findings relevant to this conversation. Ground your coaching in them and cite as (Author, Year) in the critique when relevant.
+Peer-reviewed findings relevant to this conversation. Ground your coaching in them, but write every field as plain ACT coaching: never name an author, a year, a journal, a study or "research" in the critique, notes, betterAlternative or examples. The trainee sees these papers listed separately under the feedback.
 - Owners often resist weight advice when cost is raised first. [Davies et al., 2024]
 - Bond-centred framing outperforms clinical framing.
 

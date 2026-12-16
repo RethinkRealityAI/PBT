@@ -76,6 +76,88 @@ export interface ScoreReport extends LegacyScoreFields {
    * `excellentExampleFor` — the stored report is untrusted shape.
    */
   excellentExamples?: Partial<Record<DimensionKey, string>>;
+  /**
+   * The library papers this feedback was grounded in, one per document. The
+   * critique itself names no authors or years (coaching reads as plain ACT);
+   * the scorecard lists these under it in a collapsed Sources section, which
+   * the `component.score.sources` flag hides. Built by the server from the
+   * passages it retrieved, never by the model. Read through `scoreSourcesOf`:
+   * the stored report is untrusted shape, and records scored before
+   * 2026-12-16 have none.
+   */
+  sources?: ScoreSource[];
+}
+
+/** One library paper behind a score's feedback. */
+export interface ScoreSource {
+  /** "Davies et al., 2024 — Vet Rec" (the document's citation). */
+  citation: string;
+  /** The document's title in the library, when it differs from the citation. */
+  title?: string;
+}
+
+/** Most sources a report keeps (retrieval returns a handful). */
+export const SCORE_SOURCES_MAX = 8;
+const SOURCE_TEXT_MAX = 240;
+
+function cleanSourceText(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  return text.length > SOURCE_TEXT_MAX ? `${text.slice(0, SOURCE_TEXT_MAX - 1).trimEnd()}…` : text;
+}
+
+/**
+ * A page or section suffix ("Davies et al., 2024 — Vet Rec — p. 3") names one
+ * passage, not the paper: strip it so two passages from one paper are one
+ * source. `pageCitation` / `sectionCitation` in ragShared add exactly these.
+ */
+function paperCitation(citation: string): string {
+  return citation
+    .replace(/\s+—\s+pp?\.\s*[\d\s,–-]+$/u, '')
+    .replace(/\s+—\s+"[^"]*"$/u, '')
+    .trim();
+}
+
+/**
+ * Sources for a score, from the passages the scorer was given: one entry per
+ * paper, in retrieval order, citation first. A passage with neither a
+ * citation nor a document title is skipped (nothing honest to show).
+ */
+export function buildScoreSources(
+  retrieved: ReadonlyArray<{ citation?: string | null; docTitle?: string | null; docSlug?: string | null }> | null | undefined,
+): ScoreSource[] | undefined {
+  if (!retrieved || retrieved.length === 0) return undefined;
+  const out: ScoreSource[] = [];
+  const seen = new Set<string>();
+  for (const chunk of retrieved) {
+    const rawCitation = cleanSourceText(chunk.citation);
+    const title = cleanSourceText(chunk.docTitle);
+    const citation = rawCitation ? paperCitation(rawCitation) : title;
+    if (!citation) continue;
+    const key = (chunk.docSlug ?? citation).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(title && title !== citation ? { citation, title } : { citation });
+    if (out.length >= SCORE_SOURCES_MAX) break;
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+/** The sources a stored report can safely show (empty for older records). */
+export function scoreSourcesOf(report: Pick<ScoreReport, 'sources'> | null | undefined): ScoreSource[] {
+  const raw = (report as { sources?: unknown } | null | undefined)?.sources;
+  if (!Array.isArray(raw)) return [];
+  const out: ScoreSource[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const citation = cleanSourceText((item as { citation?: unknown }).citation);
+    if (!citation) continue;
+    const title = cleanSourceText((item as { title?: unknown }).title);
+    out.push(title && title !== citation ? { citation, title } : { citation });
+    if (out.length >= SCORE_SOURCES_MAX) break;
+  }
+  return out;
 }
 
 /** Longest example line a scorecard renders (a runaway model answer is cut). */

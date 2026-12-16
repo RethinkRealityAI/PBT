@@ -25,6 +25,7 @@ import {
   weakestDimension,
 } from '../features/scorecard/scorecardInsights';
 import { ResolutionJourney } from '../features/scorecard/ResolutionJourney';
+import { CoachSources } from '../features/scorecard/CoachSources';
 import { SessionDifficulty } from '../features/scorecard/SessionDifficulty';
 import { parseDifficulty } from '../shared/scenarios/difficulty';
 import { COLORS } from '../design-system/tokens';
@@ -496,6 +497,7 @@ export function StatsScreen() {
           >
             "{report.betterAlternative}"
           </p>
+          <CoachSources report={report} />
           {chat.sessionId && historyOn && (
             <div style={{ marginTop: 14 }}>
               <PillButton variant="glass" fullWidth onClick={openTranscript}>
