@@ -9,6 +9,7 @@ export const feedback = {
   'feedback.comfort': 'How comfortable did you feel',
   'feedback.starAria': '{n} of 5',
   'feedback.commentPlaceholder': 'Anything else? (optional)',
+  'feedback.hint': 'Tap the stars on any question, or leave a comment, to send it.',
   'feedback.submit': 'Submit feedback',
   'feedback.submitting': 'Submitting…',
   'feedback.error': "Couldn't save that — tap submit to try again.",

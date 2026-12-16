@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { SessionFeedbackCard } from '../SessionFeedbackCard';
 import { markSessionRated } from '../useSessionFeedback';
 
@@ -20,5 +20,15 @@ describe('SessionFeedbackCard', () => {
   it('still shows the form when no session id is known', () => {
     render(<SessionFeedbackCard />);
     expect(screen.getByText('Rate this simulation')).toBeInTheDocument();
+  });
+
+  it('can be sent with one rating or a comment, and says how until then', () => {
+    render(<SessionFeedbackCard sessionId="sess-partial" />);
+    const submit = screen.getByRole('button', { name: 'Submit feedback' });
+    expect(submit).toBeDisabled();
+    expect(screen.getByText(/Tap the stars on any question, or leave a comment/)).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('Anything else? (optional)'), { target: { value: 'Felt real.' } });
+    expect(submit).toBeEnabled();
+    expect(screen.queryByText(/Tap the stars on any question/)).not.toBeInTheDocument();
   });
 });
