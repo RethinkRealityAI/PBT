@@ -23,6 +23,7 @@
  * Data: `useResolvedLibraryScenarios` + `useObjectionCatalog` — no fetches.
  * Grouping rules: `features/scenarios/libraryGrouping.ts` (pure, tested).
  */
+import { localizedBreed } from '../i18n/dataL10n/breeds';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { LayoutGrid } from 'lucide-react';
@@ -341,7 +342,7 @@ export function ScenarioLibraryScreen() {
                       category={categoryLabel}
                       objection={eyebrowObjection}
                       species={speciesOf(scenario.species)}
-                      pet={libraryCardPetLine(scenario.breed, localizedLifeStage(scenario.age, locale, scenario.species))}
+                      pet={libraryCardPetLine(localizedBreed(scenario.breed, locale), localizedLifeStage(scenario.age, locale, scenario.species))}
                       owner={t('library.card.persona', { persona: localizedPersona(scenario.persona, locale) })}
                       difficulty={scenario.difficulty}
                       difficultyLabel={difficultyLabel}
