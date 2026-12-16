@@ -10,6 +10,7 @@
  * person landing here can't sign in yet — routing them through onboarding or
  * the quiz first would be absurd.
  */
+import { appEmailLocale } from '../features/auth/emailLocale';
 import { useEffect, useState } from 'react';
 import { Glass } from '../design-system/Glass';
 import { PillButton } from '../design-system/PillButton';
@@ -78,7 +79,7 @@ export function ResetPasswordScreen() {
             'content-type': 'application/json',
             authorization: `Bearer ${data.session.access_token}`,
           },
-          body: JSON.stringify({ op: 'confirm' }),
+          body: JSON.stringify({ op: 'confirm', locale: appEmailLocale() }),
         }).catch(() => {});
       }
       setPhase('done');

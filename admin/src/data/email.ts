@@ -114,6 +114,8 @@ export interface SaveTemplateBody {
   htmlOverride?: string | null;
   enabled?: boolean;
   to?: string;
+  /** Test sends only: which language to send. */
+  locale?: 'en' | 'fr';
 }
 
 export const writeTemplate = (body: SaveTemplateBody) =>

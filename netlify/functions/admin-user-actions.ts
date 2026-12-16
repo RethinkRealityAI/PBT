@@ -41,7 +41,8 @@ import {
   writeAuditLog,
   type AdminCtx,
 } from './_shared/admin';
-import { loadEmailSettings, sendTemplateEmail } from './_shared/mailer';
+import { loadEmailSettings, profileLocale, sendTemplateEmail } from './_shared/mailer';
+import { toEmailLocale } from '../../src/shared/email/locale';
 
 const BAN_FOREVER = '876000h'; // ~100 years
 
@@ -450,7 +451,7 @@ function asPermissions(raw: unknown): Permission[] {
 async function notifyRoleChange(ctx: AdminCtx, userId: string, roleKey: string): Promise<void> {
   const [{ data: role }, { data: profile }] = await Promise.all([
     ctx.sb.from('admin_roles').select('name, description').eq('key', roleKey).maybeSingle(),
-    ctx.sb.from('profiles').select('display_name').eq('user_id', userId).maybeSingle(),
+    ctx.sb.from('profiles').select('display_name, locale').eq('user_id', userId).maybeSingle(),
   ]);
   const email = await emailFor(ctx, userId);
   if (!email) return;
@@ -460,6 +461,7 @@ async function notifyRoleChange(ctx: AdminCtx, userId: string, roleKey: string):
     templateKey: 'role_changed',
     to: email,
     settings,
+    locale: toEmailLocale(profile?.locale),
     meta: { user_id: userId, role: roleKey, actor: ctx.user.id },
     vars: {
       name: profile?.display_name || email.split('@')[0],
@@ -478,6 +480,7 @@ async function notifyDisabled(ctx: AdminCtx, userId: string, displayName: string
     sb: ctx.sb,
     templateKey: 'account_disabled',
     to: email,
+    locale: await profileLocale(ctx.sb, userId),
     meta: { user_id: userId, actor: ctx.user.id },
     vars: { name: displayName || email.split('@')[0] },
   });

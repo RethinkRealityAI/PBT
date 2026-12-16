@@ -125,3 +125,32 @@ describe('admin-translate — the French draft', () => {
     expect((await res.json()).error).toContain('Nothing was changed');
   });
 });
+
+describe('admin-translate — AI tuning scoring dimensions', () => {
+  const DIMENSION = {
+    kind: 'dimension',
+    fields: { label: 'Owner trust', description: 'Did the owner feel heard?', excellentExample: 'I can see how much you care.' },
+  };
+
+  it('translates a scoring dimension for an admin who can edit AI tuning', async () => {
+    const headers = adminHeaders();
+    mocks.generateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        label: 'Confiance du client',
+        description: 'Le client s’est-il senti écouté?',
+        excellentExample: 'Je vois à quel point vous tenez à lui.',
+      }),
+    });
+    const res = await request(DIMENSION, headers);
+    expect(res.status).toBe(200);
+    expect((await res.json()).fields.label).toBe('Confiance du client');
+    const call = mocks.generateContent.mock.calls[0][0];
+    expect(call.config.systemInstruction).toContain('scoring dimension');
+  });
+
+  it('403 for a role that can’t edit AI tuning', async () => {
+    const res = await request(DIMENSION, adminHeaders({ is_admin: false, admin_role: 'analyst' }));
+    expect(res.status).toBe(403);
+    expect(mocks.generateContent).not.toHaveBeenCalled();
+  });
+});

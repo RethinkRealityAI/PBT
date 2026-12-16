@@ -1,3 +1,4 @@
+import { appEmailLocale } from './emailLocale';
 import { useEffect, useState } from 'react';
 import { Glass } from '../../design-system/Glass';
 import { PillButton } from '../../design-system/PillButton';
@@ -143,7 +144,7 @@ function AuthDialog({
       await fetch('/.netlify/functions/auth-recover', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ op: 'request', email: email.trim(), scope: 'app' }),
+        body: JSON.stringify({ op: 'request', email: email.trim(), scope: 'app', locale: appEmailLocale() }),
       });
     } catch {
       // Silent on purpose — the confirmation copy is the same either way.
@@ -620,7 +621,7 @@ async function sendWelcomeEmail(sb: NonNullable<ReturnType<typeof getSupabase>>)
     await fetch('/.netlify/functions/auth-recover', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ op: 'welcome' }),
+      body: JSON.stringify({ op: 'welcome', locale: appEmailLocale() }),
     });
   } catch {
     // Non-fatal by design.

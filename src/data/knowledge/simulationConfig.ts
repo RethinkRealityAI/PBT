@@ -28,6 +28,14 @@ export interface ScoringDimensionConfig {
   weight?: number;
   excellentExample?: string;
   needsWorkExample?: string;
+  /**
+   * French for what a trainee reads (label, description, top-score example).
+   * Only used when the app is in French; blank → the built-in French when the
+   * English is still the default, otherwise the English as written.
+   */
+  labelFr?: string;
+  descriptionFr?: string;
+  excellentExampleFr?: string;
 }
 
 export interface SimulationConfig {
@@ -64,6 +72,8 @@ export interface ResolvedDimension {
   weight: number;
   excellentExample: string;
   needsWorkExample: string;
+  /** Team-written French (AI tuning), when any was given. Display only. */
+  fr?: { label?: string; description?: string; excellentExample?: string };
 }
 
 const EMPTY: SimulationConfig = {};
@@ -88,8 +98,23 @@ export function resolveDimensions(config: SimulationConfig = EMPTY): ResolvedDim
         typeof o?.weight === 'number' && o.weight >= 0 ? o.weight : d.weight,
       excellentExample: o?.excellentExample?.trim() || d.bands.excellent.example,
       needsWorkExample: o?.needsWorkExample?.trim() || d.bands.needsWork.example,
+      ...frenchOf(o),
     };
   });
+}
+
+function frenchOf(o: ScoringDimensionConfig | undefined): Pick<ResolvedDimension, 'fr'> {
+  const label = o?.labelFr?.trim();
+  const description = o?.descriptionFr?.trim();
+  const excellentExample = o?.excellentExampleFr?.trim();
+  if (!label && !description && !excellentExample) return {};
+  return {
+    fr: {
+      ...(label ? { label } : {}),
+      ...(description ? { description } : {}),
+      ...(excellentExample ? { excellentExample } : {}),
+    },
+  };
 }
 
 /**

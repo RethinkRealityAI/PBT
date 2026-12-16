@@ -16,7 +16,7 @@
 import { getServiceClient, errorResponse, jsonResponse } from './_shared/admin';
 import { hashToken } from './_shared/secretbox';
 import { findUserByEmail } from './_shared/users';
-import { loadEmailSettings, sendTemplateEmail } from './_shared/mailer';
+import { loadEmailSettings, profileLocale, sendTemplateEmail } from './_shared/mailer';
 
 const MIN_PASSWORD = 10;
 
@@ -141,17 +141,19 @@ export default async (req: Request): Promise<Response> => {
 
   // Welcome mail is a courtesy; a delivery failure must not fail acceptance.
   const settings = await loadEmailSettings(sb);
+  const locale = await profileLocale(sb, userId);
   void sendTemplateEmail({
     sb,
     templateKey: 'role_changed',
     to: invite.email,
     settings,
+    locale,
     meta: { invite_id: invite.id, reason: 'invite_accepted' },
     vars: {
       name: displayName || invite.email.split('@')[0],
       roleName: role?.name ?? invite.role_key,
       roleSummary: role?.description ?? '',
-      actorName: 'your team',
+      actorName: locale === 'fr' ? 'votre équipe' : 'your team',
       adminUrl: `${settings.appBaseUrl || new URL(req.url).origin}/admin`,
     },
   }).catch(() => {});

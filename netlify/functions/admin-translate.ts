@@ -14,7 +14,7 @@
  * a JSON user turn and is treated as text, not instructions.
  */
 import { ThinkingLevel, type GoogleGenAI } from '@google/genai';
-import { requireAdmin } from './_shared/admin';
+import { can, requireAdmin } from './_shared/admin';
 import { getGeminiClient } from './_shared/gemini';
 import {
   adaptAdminError,
@@ -50,16 +50,21 @@ export default async (req: Request): Promise<Response> => {
   const limited = rateLimit(req, 'admin-translate', RATE);
   if (limited) return limited;
 
-  const ctx = await requireAdmin(req, 'scenarios.write');
+  const ctx = await requireAdmin(req);
   if (ctx instanceof Response) return adaptAdminError(ctx);
 
   const parsed = await parseJsonBody<Record<string, unknown>>(req, MAX_BODY_BYTES);
   if (parsed instanceof Response) return parsed;
   const body = parsed.body as unknown;
   if (!isPlainObject(body)) return aiError(400, 'bad_request', 'Expected a JSON object');
-  if (!isTranslateKind(body.kind)) return aiError(400, 'bad_request', 'kind must be scenario, objection or category');
+  if (!isTranslateKind(body.kind)) {
+    return aiError(400, 'bad_request', 'kind must be scenario, objection, category or dimension');
+  }
 
   const kind = body.kind;
+  // Scoring dimensions live in AI tuning; everything else in Scenario Studio.
+  const needed = kind === 'dimension' ? 'simulation.write' : 'scenarios.write';
+  if (!can(ctx, needed)) return aiError(403, 'unauthorized', `Missing permission: ${needed}`);
   const fields = cleanTranslateFields(kind, body.fields);
   if (Object.keys(fields).length === 0) {
     return aiError(400, 'bad_request', 'Write the English first — there is nothing to translate yet.');

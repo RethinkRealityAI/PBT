@@ -2,7 +2,8 @@
  * "Translate to French" — the admin portal's draft of the Canadian-French
  * version of text the training team wrote in English (a Studio scenario's
  * card title / backstory / opening line, an objection's name / owner line /
- * trainee hints, a category's name / description).
+ * trainee hints, a category's name / description, a scoring dimension's
+ * label / description / top-score example edited in AI tuning).
  *
  * Pure and dependency-free: the contract, the per-kind field list and caps,
  * the system prompt and the answer normaliser are shared by
@@ -16,7 +17,7 @@ import { SCENARIO_LIMITS } from '../scenarios/limits';
 import { HINT_COACHING_KEYS, OBJECTION_LIMITS } from '../scenarios/objections';
 import { CATEGORY_LIMITS } from '../scenarios/objectionCategories';
 
-export type TranslateKind = 'scenario' | 'objection' | 'category';
+export type TranslateKind = 'scenario' | 'objection' | 'category' | 'dimension';
 
 /** A field's English (or French) value: one text, or a list of short items. */
 export type TranslateValue = string | string[];
@@ -44,6 +45,9 @@ interface FieldSpec {
 }
 
 const LIST = { max: OBJECTION_LIMITS.coachingItemMax, items: OBJECTION_LIMITS.coachingItems };
+
+/** Caps for the French of an AI-tuning scoring dimension (stored in the config JSON). */
+export const DIMENSION_TEXT_LIMITS = { labelMax: 80, descriptionMax: 1000, exampleMax: 1000 } as const;
 
 /** Every field the endpoint accepts, per kind, with the column's own cap. */
 export const TRANSLATE_FIELDS: Record<TranslateKind, Record<string, FieldSpec>> = {
@@ -87,6 +91,20 @@ export const TRANSLATE_FIELDS: Record<TranslateKind, Record<string, FieldSpec>> 
       max: CATEGORY_LIMITS.descriptionMax,
     },
   },
+  dimension: {
+    label: {
+      about: 'the short name of a scoring dimension, shown on the trainee’s scorecard',
+      max: DIMENSION_TEXT_LIMITS.labelMax,
+    },
+    description: {
+      about: 'what this scoring dimension measures, shown to the trainee as the “focus next” explainer',
+      max: DIMENSION_TEXT_LIMITS.descriptionMax,
+    },
+    excellentExample: {
+      about: 'a line a vet team member would actually say that earns a top score on this dimension (spoken, natural)',
+      max: DIMENSION_TEXT_LIMITS.exampleMax,
+    },
+  },
 };
 
 // The French hint keys must stay the ones the objection stores.
@@ -94,7 +112,7 @@ const _hintKeysCovered: readonly (keyof (typeof TRANSLATE_FIELDS)['objection'])[
 void _hintKeysCovered;
 
 export function isTranslateKind(v: unknown): v is TranslateKind {
-  return v === 'scenario' || v === 'objection' || v === 'category';
+  return v === 'scenario' || v === 'objection' || v === 'category' || v === 'dimension';
 }
 
 function clean(v: unknown, max: number): string {

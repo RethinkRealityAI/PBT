@@ -1334,7 +1334,15 @@ French). This is a hard invariant, not a feature:
   `localizedCardTitleOverride`). Empty = the English is shown. The scenario /
   category French columns arrive with the hand-run migration
   `20261216000000_french_team_content.sql`; until it is applied, reads fall
-  back and saves answer `_notice: 'french_columns_missing'`.
+  back and saves answer `_notice: 'french_columns_missing'`. AI-tuning scoring
+  dimensions carry `labelFr` / `descriptionFr` / `excellentExampleFr` in the
+  simulation config JSON (no migration), read by `localizedResolvedDimension`.
+- **Transactional email** goes out in the recipient's language: the app sends
+  its current language (`appEmailLocale()`) to `auth-recover`, everything else
+  uses `profiles.locale` (`profileLocale()` in the mailer). French wording
+  lives in `src/shared/email/defaultsFr.ts`, held in step with `defaults.ts`
+  by `defaultsFr.test.ts` (same blocks, same `{{variables}}`). The admin Email
+  editor edits the English only; its preview has an English / Français switch.
 - AI output language is threaded through the prompt builders'
   `locale` option (`promptBuilders.ts`), NOT the catalogs. Voice speech
   config follows `LOCALE_BCP47`.
