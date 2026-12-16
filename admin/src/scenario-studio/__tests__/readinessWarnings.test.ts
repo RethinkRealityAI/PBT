@@ -11,6 +11,7 @@ import {
   hiddenConcernCount,
   lacksHiddenConcerns,
   objectionConcernsFor,
+  objectionHintsReadiness,
   readinessWarnings,
 } from '../readinessWarnings';
 import { buildStudioContext, canPublish, readiness, type StudioDraft } from '../studioModel';
@@ -101,14 +102,39 @@ describe('hidden concerns', () => {
 
   it('objectionConcernsFor: the draft’s team objection, counted — nothing to say otherwise', () => {
     const team = [GENERIC, COACHED, RETIRED_GENERIC];
-    expect(objectionConcernsFor(GENERIC.id, team)).toEqual({ title: 'Probiotics: not needed', count: 0 });
-    expect(objectionConcernsFor(COACHED.id, team)).toEqual({ title: 'Probiotics: coached', count: 1 });
+    expect(objectionConcernsFor(GENERIC.id, team)).toMatchObject({ title: 'Probiotics: not needed', count: 0 });
+    expect(objectionConcernsFor(COACHED.id, team)).toMatchObject({ title: 'Probiotics: coached', count: 1 });
     // A retired one still plays, so it still counts.
-    expect(objectionConcernsFor(RETIRED_GENERIC.id, team)).toEqual({ title: 'Old objection', count: 0 });
+    expect(objectionConcernsFor(RETIRED_GENERIC.id, team)).toMatchObject({ title: 'Old objection', count: 0 });
     expect(objectionConcernsFor('cost', team)).toBeNull();
     expect(objectionConcernsFor('custom', team)).toBeNull();
     expect(objectionConcernsFor(null, team)).toBeNull();
     expect(objectionConcernsFor('team:not-loaded', team)).toBeNull();
+  });
+
+  it('counts the trainee tips and the tip lists still without French', () => {
+    const tipped = {
+      ...COACHED,
+      id: 'team:tipped',
+      coaching: { acknowledgePatterns: ['A'], clarifyQuestions: ['Q', ''] },
+      coachingFr: { acknowledgePatterns: ['A fr'] },
+    };
+    expect(objectionConcernsFor(tipped.id, [tipped])).toMatchObject({ hintCount: 2, hintsWithoutFrench: 1 });
+    expect(objectionConcernsFor(GENERIC.id, [GENERIC])).toMatchObject({ hintCount: 0, hintsWithoutFrench: 0 });
+  });
+
+  it('flags an objection with no trainee tips on the opening screen, then missing French', () => {
+    const none = objectionHintsReadiness({ objectionConcerns: { title: 'Raw feeder', count: 0, hintCount: 0 } });
+    expect(none).toHaveLength(1);
+    expect(none[0]).toMatchObject({ key: 'objection-hints', ok: false, level: 'recommended', screen: 'opening', step: 'pushback' });
+    const noFr = objectionHintsReadiness({
+      objectionConcerns: { title: 'Raw feeder', count: 1, hintCount: 4, hintsWithoutFrench: 2 },
+    });
+    expect(noFr.map((i) => [i.key, i.ok])).toEqual([
+      ['objection-hints', true],
+      ['objection-hints-fr', false],
+    ]);
+    expect(objectionHintsReadiness({ objectionConcerns: null })).toEqual([]);
   });
 
   it('warns in the checklist without blocking publishing', () => {

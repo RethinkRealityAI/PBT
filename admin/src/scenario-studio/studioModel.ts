@@ -50,6 +50,7 @@ import {
   categoryScoringReadiness,
   objectionConcernsFor,
   objectionConcernsReadiness,
+  objectionHintsReadiness,
   type CategoryScoringReach,
   type ObjectionConcerns,
 } from './readinessWarnings';
@@ -313,7 +314,27 @@ export interface ReadinessItem {
   detail?: string;
   /** Where to fix it. */
   step: StudioStepKey;
+  /**
+   * Where trainees meet what this row checks, so the Publish step can group
+   * the checklist by screen. Absent = set-up (the AI and publishing itself).
+   */
+  screen?: TraineeScreen;
 }
+
+/** The trainee screens a scenario puts text on, in the order a trainee meets them. */
+export type TraineeScreen = 'card' | 'opening' | 'conversation' | 'scorecard';
+
+export const TRAINEE_SCREENS: ReadonlyArray<{ key: TraineeScreen | 'setup'; label: string; hint: string }> = [
+  { key: 'setup', label: 'Before it goes live', hint: 'What the AI needs, and the publishing checks.' },
+  { key: 'card', label: 'Training library card', hint: 'The card trainees pick the scenario from.' },
+  {
+    key: 'opening',
+    label: 'Scenario opening screen',
+    hint: 'The backstory, the owner’s opening line and the What earns credit tips, before the conversation starts.',
+  },
+  { key: 'conversation', label: 'The conversation', hint: 'What the AI owner knows and reveals.' },
+  { key: 'scorecard', label: 'Scorecard', hint: 'How the session is scored, and what it can cite.' },
+];
 
 /** The publish checklist, in the order the admin should read it. */
 export function readiness(draft: StudioDraft, ctx: StudioContext): ReadinessItem[] {
@@ -357,12 +378,15 @@ export function readiness(draft: StudioDraft, ctx: StudioContext): ReadinessItem
               ? undefined
               : 'Say what the owner is objecting to in “In the owner’s words”.',
             step: 'pushback' as const,
+            screen: 'conversation' as const,
           },
         ]
       : []),
     ...objectionReadiness(draft, ctx.objection ?? null),
     // Advisory: a team objection with nothing under the surface.
     ...objectionConcernsReadiness(ctx),
+    // Advisory: the objection's own What earns credit tips (and their French).
+    ...objectionHintsReadiness(ctx),
     // A cat scenario can't go live while the species column is missing: the
     // save would drop `species` and trainees would get a DOG roleplay with a
     // cat's backstory. Saving it as a hidden draft is fine.
@@ -394,6 +418,7 @@ export function readiness(draft: StudioDraft, ctx: StudioContext): ReadinessItem
       level: 'recommended',
       detail: knowledgeIssues[0],
       step: 'knowledge',
+      screen: 'conversation',
     },
     // Advisory: inherited category documents the scorer can't read.
     ...categoryScoringReadiness(ctx),
@@ -409,6 +434,7 @@ export function readiness(draft: StudioDraft, ctx: StudioContext): ReadinessItem
         ? undefined
         : 'The scorecard’s “What excellent sounds like” line is written from these. Add them on the AI brief step — for a listed objection, “Start from the objection’s coaching” gives you a first draft.',
       step: 'brief',
+      screen: 'scorecard',
     },
     // Advisory: trainees using the app in French see the English of any
     // text the team wrote without a French version.
@@ -452,6 +478,9 @@ function frenchReadiness(draft: StudioDraft): ReadinessItem[] {
         ? `No French yet for: ${missing.join(', ')}. Add it under “French version” on this step — “Translate to French” writes a first draft.`
         : undefined,
       step: 'publish',
+      // The card title and the opening screen's text: grouped with the
+      // opening screen, where most of it shows.
+      screen: missing.length === 1 && missing[0] === 'Card title' ? 'card' : 'opening',
     },
   ];
 }

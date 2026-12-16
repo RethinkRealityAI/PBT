@@ -111,6 +111,13 @@ describe('Publish step — readiness warnings', () => {
       ),
     ).toBeInTheDocument();
 
+    // The checklist is grouped by the screen trainees meet each thing on, and
+    // the objection with no tips is flagged on the opening screen.
+    for (const heading of ['Scenario opening screen', 'The conversation', 'Scorecard']) {
+      expect(within(checklist).getByRole('heading', { name: heading })).toBeInTheDocument();
+    }
+    expect(within(checklist).getByText('What earns credit shows tips for this objection')).toBeInTheDocument();
+
     // Advice, not a gate.
     expect(screen.getByText('Everything required is in place.')).toBeInTheDocument();
     const publish = screen.getByRole('button', { name: 'Publish to trainees' });

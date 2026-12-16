@@ -58,6 +58,20 @@ export interface ObjectionConcerns {
   title: string;
   /** Hidden concerns it carries (0 = the AI owner and the scorer go generic). */
   count: number;
+  /**
+   * Trainee tips it carries (the three What earns credit lists). 0 = the
+   * scenario's opening screen shows the same general tips as every other
+   * scenario on an uncoached objection. Undefined when not counted.
+   */
+  hintCount?: number;
+  /** Tip lists written in English with no French yet (French trainees see English). */
+  hintsWithoutFrench?: number;
+}
+
+const HINT_KEYS = ['acknowledgePatterns', 'clarifyQuestions', 'takeActionPatterns'] as const;
+
+function lineCount(list: unknown): number {
+  return Array.isArray(list) ? list.filter((l) => typeof l === 'string' && l.trim() !== '').length : 0;
 }
 
 /**
@@ -68,11 +82,21 @@ export interface ObjectionConcerns {
  */
 export function objectionConcernsFor(
   pushbackId: string | null | undefined,
-  team: ReadonlyArray<{ id: string; title: string; coaching?: ObjectionCoaching | null }>,
+  team: ReadonlyArray<{
+    id: string;
+    title: string;
+    coaching?: ObjectionCoaching | null;
+    coachingFr?: Partial<Record<(typeof HINT_KEYS)[number], string[]>> | null;
+  }>,
 ): ObjectionConcerns | null {
   if (!isTeamObjectionId(pushbackId)) return null;
   const hit = team.find((o) => o.id === pushbackId);
-  return hit ? { title: hit.title, count: hiddenConcernCount(hit) } : null;
+  if (!hit) return null;
+  const hintCount = HINT_KEYS.reduce((n, k) => n + lineCount(hit.coaching?.[k]), 0);
+  const hintsWithoutFrench = HINT_KEYS.filter(
+    (k) => lineCount(hit.coaching?.[k]) > 0 && lineCount(hit.coachingFr?.[k]) === 0,
+  ).length;
+  return { title: hit.title, count: hiddenConcernCount(hit), hintCount, hintsWithoutFrench };
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -157,8 +181,49 @@ export function objectionConcernsReadiness(ctx: Pick<StudioContext, 'objectionCo
         ? undefined
         : `“${c.title}” has no hidden concerns, so the AI owner has nothing under the surface to reveal and the scoring can’t check whether the trainee found the real worry. Add them in the objection’s Coaching: “What the owner is really worried about”.`,
       step: 'pushback',
+      screen: 'conversation',
     },
   ];
+}
+
+/**
+ * The What earns credit rows, for a scenario on a (resolvable) team
+ * objection: the opening screen shows the objection's own tips, and falls
+ * back to general tips (the same on every such scenario) when it has none.
+ */
+export function objectionHintsReadiness(ctx: Pick<StudioContext, 'objectionConcerns'>): ReadinessItem[] {
+  const c = ctx.objectionConcerns;
+  if (!c || c.hintCount === undefined) return [];
+  const ok = c.hintCount > 0;
+  const items: ReadinessItem[] = [
+    {
+      key: 'objection-hints',
+      label: 'What earns credit shows tips for this objection',
+      ok,
+      level: 'recommended',
+      detail: ok
+        ? undefined
+        : `“${c.title}” has no trainee tips, so this scenario’s opening screen shows the same general tips as every other uncoached one. Edit the objection on the Pushback step and press “Suggest hidden concerns and coaching”, then check and save.`,
+      step: 'pushback',
+      screen: 'opening',
+    },
+  ];
+  if (ok) {
+    const missing = c.hintsWithoutFrench ?? 0;
+    items.push({
+      key: 'objection-hints-fr',
+      label: 'The tips have a French version',
+      ok: missing === 0,
+      level: 'recommended',
+      detail:
+        missing === 0
+          ? undefined
+          : `French trainees see “${c.title}”’s tips in English. Edit the objection on the Pushback step, open “French version” and press “Translate to French”.`,
+      step: 'pushback',
+      screen: 'opening',
+    });
+  }
+  return items;
 }
 
 /** The scoring-reach row, for a scenario reading its category's documents. */
@@ -177,6 +242,7 @@ export function categoryScoringReadiness(ctx: Pick<StudioContext, 'categoryScori
         ? undefined
         : `None of the ${r.name} documents are filed for scoring for ${animals}, so the scorecard won’t cite them. In Knowledge, add “Session scoring” and ${animals} to at least one of them.`,
       step: 'knowledge',
+      screen: 'scorecard',
     },
   ];
 }
