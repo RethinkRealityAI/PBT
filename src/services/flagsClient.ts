@@ -94,6 +94,14 @@ export interface ScenarioOverride {
   info_modal_body: string | null;
   start_button_label: string | null;
   card_driver_override: string | null;
+  /**
+   * Canadian-French card title / backstory / opening line. Optional on the
+   * wire: the columns arrive with migration 20261216000000_french_team_content.sql
+   * and until it is applied the snapshot has no such keys (English is shown).
+   */
+  card_title_fr?: string | null;
+  context_fr?: string | null;
+  opening_line_fr?: string | null;
   // Admin-authored scenario fields (only populated for `admin:<uuid>` rows)
   breed: string | null;
   life_stage: string | null;

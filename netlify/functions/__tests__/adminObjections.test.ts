@@ -24,6 +24,7 @@ vi.mock('@supabase/supabase-js', () => ({ createClient: mocks.createClient }));
 import handler, {
   BUILT_IN_CATEGORY_DELETE_MESSAGE,
   CATEGORY_GONE_MESSAGE,
+  FRENCH_COLUMNS_MISSING,
   ICON_COLUMN_MISSING,
   MIGRATION_NEEDED_MESSAGE,
   OBJECTIONS_TABLE_MISSING,
@@ -1303,5 +1304,59 @@ describe('admin-objections — category icons', () => {
     const inserts = writes('scenario_objection_categories').filter((w) => w.op === 'insert');
     expect(inserts.at(-1)?.payload).not.toHaveProperty('icon');
     expect(categories.some((c) => c.id === 'category:kidney-care')).toBe(true);
+  });
+});
+
+// ── French category description (20261216000000_french_team_content.sql) ──
+
+describe('admin-objections — French category description', () => {
+  const NEW_CATEGORY = { name: 'Kidney care', description: 'Cats on renal diets.' };
+
+  /** The categories table before the French migration. */
+  function withoutDescriptionFr(inner: (call: SbCall) => SbResult) {
+    return (call: SbCall): SbResult => {
+      const select = call.ops.find((o) => o.op === 'select');
+      const write = call.ops.find((o) => o.op === 'insert' || o.op === 'update');
+      if (
+        /\bdescription_fr\b/.test(String(select?.args[0] ?? '')) ||
+        (write && 'description_fr' in (write.args[0] as Bag))
+      ) {
+        return {
+          data: null,
+          error: { code: '42703', message: 'column scenario_objection_categories.description_fr does not exist' },
+        };
+      }
+      return inner(call);
+    };
+  }
+
+  beforeEach(() => {
+    resetCategoryIconProbe();
+  });
+
+  it('stores the French description and answers with it', async () => {
+    const res = await post({
+      op: 'upsert-category',
+      category: { ...NEW_CATEGORY, descriptionFr: 'Les chats sous diète rénale.' },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { category: Bag; _notice?: string };
+    expect(body.category.descriptionFr).toBe('Les chats sous diète rénale.');
+    expect(body._notice).toBeUndefined();
+    expect(writes('scenario_objection_categories')[0].payload.description_fr).toBe('Les chats sous diète rénale.');
+  });
+
+  it('before the migration: the list loads and a save goes through without it, with a notice', async () => {
+    sb.setHandler('scenario_objection_categories', withoutDescriptionFr(table(categories)));
+    expect((await get()).status).toBe(200);
+    const res = await post({
+      op: 'upsert-category',
+      category: { ...NEW_CATEGORY, descriptionFr: 'Les chats sous diète rénale.' },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { category: Bag; _notice?: string };
+    expect(body._notice).toBe(FRENCH_COLUMNS_MISSING);
+    const inserts = writes('scenario_objection_categories').filter((w) => w.op === 'insert');
+    expect(inserts.at(-1)?.payload).not.toHaveProperty('description_fr');
   });
 });

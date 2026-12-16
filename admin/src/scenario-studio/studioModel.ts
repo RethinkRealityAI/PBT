@@ -152,6 +152,11 @@ export const STUDIO_STEPS: StudioStepDef[] = [
       'visible',
       'sort_order',
       'card_title_override',
+      // The French version of the trainee-facing text (card title, backstory,
+      // opening line) — all on this step, next to the card they appear on.
+      'card_title_fr',
+      'context_fr',
+      'opening_line_fr',
       // Not here on purpose: RETIRED_CARD_FIELDS (start button, "More info"
       // panel, subtitle, card colour) — the Training library card shows none
       // of them since 2026-11-07.
@@ -405,6 +410,9 @@ export function readiness(draft: StudioDraft, ctx: StudioContext): ReadinessItem
         : 'The scorecard’s “What excellent sounds like” line is written from these. Add them on the AI brief step — for a listed objection, “Start from the objection’s coaching” gives you a first draft.',
       step: 'brief',
     },
+    // Advisory: trainees using the app in French see the English of any
+    // text the team wrote without a French version.
+    ...frenchReadiness(draft),
     {
       key: 'tested',
       label: 'You have test-driven this version',
@@ -412,6 +420,38 @@ export function readiness(draft: StudioDraft, ctx: StudioContext): ReadinessItem
       level: 'recommended',
       detail: ctx.tested ? undefined : 'Run one conversation on the Test drive step.',
       step: 'test',
+    },
+  ];
+}
+
+/**
+ * The trainee-facing text this draft has in English but not in French
+ * (card title, backstory, opening line), as the field names an admin reads.
+ */
+export function untranslatedScenarioFields(draft: StudioDraft): string[] {
+  const out: string[] = [];
+  if (hasText(draft.card_title_override) && !hasText(draft.card_title_fr)) out.push('Card title');
+  if (hasText(draft.context_override) && !hasText(draft.context_fr)) out.push('Backstory');
+  if (hasText(draft.opening_line_override) && !hasText(draft.opening_line_fr)) out.push('Opening line');
+  return out;
+}
+
+/** Recommended: the French version of the text trainees read (only when there is English to translate). */
+function frenchReadiness(draft: StudioDraft): ReadinessItem[] {
+  const written =
+    hasText(draft.card_title_override) || hasText(draft.context_override) || hasText(draft.opening_line_override);
+  if (!written) return [];
+  const missing = untranslatedScenarioFields(draft);
+  return [
+    {
+      key: 'french',
+      label: 'Trainees using the app in French see French',
+      ok: missing.length === 0,
+      level: 'recommended',
+      detail: missing.length
+        ? `No French yet for: ${missing.join(', ')}. Add it under “French version” on this step — “Translate to French” writes a first draft.`
+        : undefined,
+      step: 'publish',
     },
   ];
 }
@@ -541,6 +581,9 @@ export const FIELD_LABELS: Partial<Record<keyof ScenarioOverrideRow, string>> = 
   sort_order: 'Sort order',
   card_driver_override: 'Card colour',
   card_title_override: 'Card title',
+  card_title_fr: 'Card title (French)',
+  context_fr: 'Backstory (French)',
+  opening_line_fr: 'Opening line (French)',
   card_subtitle_override: 'Card subtitle',
   start_button_label: 'Start button label',
   info_modal_title: 'Info title',
@@ -592,6 +635,9 @@ export function draftProblems(draft: StudioDraft): string[] {
 
   tooLong(draft.breed, L.breedMax, 'Breed');
   tooLong(draft.card_title_override, L.cardTitleMax, 'Card title');
+  tooLong(draft.card_title_fr, L.cardTitleMax, 'Card title (French)');
+  tooLong(draft.context_fr, L.contextMax, 'Backstory (French)');
+  tooLong(draft.opening_line_fr, L.openingLineMax, 'Opening line (French)');
   // The retired card fields (RETIRED_CARD_FIELDS) aren't checked: the Studio
   // no longer edits them, so a problem there is one the admin couldn't fix.
   // Their stored values were validated by the server when written.
@@ -760,6 +806,9 @@ export function emptyAdminDraft(
     prompt_suffix: null,
     success_criteria: null,
     card_title_override: null,
+    card_title_fr: null,
+    context_fr: null,
+    opening_line_fr: null,
     card_subtitle_override: null,
     info_modal_title: null,
     info_modal_body: null,

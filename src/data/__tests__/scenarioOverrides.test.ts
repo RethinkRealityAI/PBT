@@ -154,6 +154,30 @@ describe('scenarioOverrides', () => {
     expect(isAdminScenarioId('user:xyz')).toBe(false);
   });
 
+  it('carries the team’s French text onto the scenario, and nothing when there is none', () => {
+    const complete: ScenarioOverride = {
+      ...NULL_OVERRIDE,
+      scenario_id: 'admin:fr',
+      breed: 'Mixed',
+      life_stage: 'Senior (7+)',
+      pushback_id: 'cost',
+      suggested_driver: 'Activator',
+      context_override: 'Bella is 9.',
+      opening_line_override: 'It costs too much.',
+      context_fr: '  Bella a 9 ans.  ',
+      opening_line_fr: 'C’est trop cher.',
+    };
+    expect(adminOverrideToScenario(complete)?.l10n).toEqual({
+      fr: { context: 'Bella a 9 ans.', openingLine: 'C’est trop cher.' },
+    });
+    expect(adminOverrideToScenario({ ...complete, context_fr: '', opening_line_fr: null })).not.toHaveProperty('l10n');
+    // A library scenario's override carries it too; an untranslated one keeps the exact shape.
+    expect(applyScenarioOverride(base, { ...NULL_OVERRIDE, opening_line_fr: 'Bonjour.' }, 'seed:0').l10n).toEqual({
+      fr: { openingLine: 'Bonjour.' },
+    });
+    expect(applyScenarioOverride(base, NULL_OVERRIDE, 'seed:0')).not.toHaveProperty('l10n');
+  });
+
   it('adminOverrideToScenario returns null when required fields missing', () => {
     const incomplete: ScenarioOverride = {
       ...NULL_OVERRIDE,

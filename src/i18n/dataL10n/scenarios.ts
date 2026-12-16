@@ -10,8 +10,10 @@
  * then by its `seed:<i>` handle.
  *
  * Consequences that matter:
- *   - User-built and admin-authored scenarios resolve to no id and pass
- *     through untouched (their text is user-authored, not translatable).
+ *   - User-built and admin-authored scenarios resolve to no id. An
+ *     admin-authored one shows the French its team wrote in the Studio
+ *     (`scenario.l10n.fr`, from the override row's *_fr columns); without
+ *     it, and for user-built ones, the text passes through untouched.
  *   - A seed scenario whose text an admin has overridden also passes through:
  *     each field is only swapped when it still equals the canonical English,
  *     so an admin edit is never clobbered by a stale translation.
@@ -119,12 +121,18 @@ export function localizedScenario(scenario: Scenario, locale: Locale): Scenario 
   const l10n = id ? overlayFor(locale)?.scenarios[id] : undefined;
   const canonical = id ? CANONICAL_BY_ID.get(id) : undefined;
 
-  const context =
-    l10n && canonical && scenario.context === canonical.context
+  // The team's own French (a Studio scenario's "French version") wins: it was
+  // written for the text the scenario carries now. Then the built-in overlay,
+  // which only applies while the English is still the canonical seed text.
+  const team = locale === 'fr' ? scenario.l10n?.fr : undefined;
+  const context = team?.context
+    ? team.context
+    : l10n && canonical && scenario.context === canonical.context
       ? l10n.context
       : scenario.context;
-  const openingLine =
-    l10n && canonical && scenario.openingLine === canonical.openingLine
+  const openingLine = team?.openingLine
+    ? team.openingLine
+    : l10n && canonical && scenario.openingLine === canonical.openingLine
       ? l10n.openingLine
       : scenario.openingLine;
 

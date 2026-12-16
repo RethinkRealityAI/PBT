@@ -74,7 +74,12 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { can, errorResponse, jsonResponse, requireAdmin, writeAuditLog } from './_shared/admin';
-import { isMissingSpeciesColumn, isMissingSuccessCriteriaColumn } from './_shared/speciesColumn';
+import {
+  SCENARIO_FRENCH_COLUMNS,
+  isMissingScenarioFrenchColumn,
+  isMissingSpeciesColumn,
+  isMissingSuccessCriteriaColumn,
+} from './_shared/speciesColumn';
 import { switchAudienceState, type FlagRow, type RuleRow } from './_shared/flagRules';
 import {
   checkTeamObjection,
@@ -118,6 +123,10 @@ export interface OverrideUpsert {
   info_modal_body?: string | null;
   start_button_label?: string | null;
   card_driver_override?: string | null;
+  // Canadian-French versions of the trainee-facing text (empty = English shown)
+  card_title_fr?: string | null;
+  context_fr?: string | null;
+  opening_line_fr?: string | null;
   // Scenario-defining (required for admin:<uuid> ids)
   breed?: string | null;
   life_stage?: string | null;
@@ -164,6 +173,9 @@ const WRITABLE_COLUMNS = [
   'info_modal_body',
   'start_button_label',
   'card_driver_override',
+  'card_title_fr',
+  'context_fr',
+  'opening_line_fr',
   'breed',
   'life_stage',
   'pushback_id',
@@ -206,6 +218,9 @@ const TEXT_CAPS: ReadonlyArray<readonly [keyof OverrideUpsert, number]> = [
   ['title_override', SCENARIO_LIMITS.titleMax],
   ['context_override', SCENARIO_LIMITS.contextMax],
   ['opening_line_override', SCENARIO_LIMITS.openingLineMax],
+  ['card_title_fr', SCENARIO_LIMITS.cardTitleMax],
+  ['context_fr', SCENARIO_LIMITS.contextMax],
+  ['opening_line_fr', SCENARIO_LIMITS.openingLineMax],
   ['pushback_notes', SCENARIO_LIMITS.pushbackNotesMax],
   ['breed', SCENARIO_LIMITS.breedMax],
 ];
@@ -324,6 +339,8 @@ export const SPECIES_COLUMN_MISSING = 'species_column_missing';
 export const COPIED_FROM_COLUMN_MISSING = 'copied_from_column_missing';
 /** Same key, when a save had to drop `success_criteria` (migration 20261013000000). */
 export const SUCCESS_CRITERIA_COLUMN_MISSING = 'success_criteria_column_missing';
+/** Same key, when a save had to drop the French text (migration 20261216000000). */
+export const FRENCH_COLUMNS_MISSING = 'french_columns_missing';
 
 /** 400 for a `team:` pushback id that names no live objection. */
 export const UNKNOWN_OBJECTION_MESSAGE =
@@ -362,6 +379,7 @@ export async function upsertOverrideRow(
   speciesDropped: boolean;
   copiedFromDropped: boolean;
   criteriaDropped: boolean;
+  frenchDropped: boolean;
   conflict: boolean;
 }> {
   const write = (row: Record<string, unknown>) => {
@@ -382,8 +400,9 @@ export async function upsertOverrideRow(
   let speciesRequested = false;
   let copiedFromRequested = false;
   let criteriaRequested = false;
+  let frenchRequested = false;
   // Each `continue` removes a key that was present, so this ends after at
-  // most four writes.
+  // most five writes.
   for (;;) {
     const res = await write(row);
     if (res.error && 'species' in row && isMissingSpeciesColumn(res.error)) {
@@ -413,6 +432,23 @@ export async function upsertOverrideRow(
       row = rest;
       continue;
     }
+    if (
+      res.error &&
+      SCENARIO_FRENCH_COLUMNS.some((c) => c in row) &&
+      isMissingScenarioFrenchColumn(res.error)
+    ) {
+      console.warn(
+        '[admin-scenario-overrides] French columns missing — apply 20261216000000_french_team_content.sql; saving without them',
+      );
+      const rest: Record<string, unknown> = { ...row };
+      for (const c of SCENARIO_FRENCH_COLUMNS) {
+        const v = rest[c];
+        if (typeof v === 'string' && v.trim() !== '') frenchRequested = true;
+        delete rest[c];
+      }
+      row = rest;
+      continue;
+    }
     const saved = !res.error && Boolean(res.data);
     return {
       data: res.data,
@@ -420,6 +456,7 @@ export async function upsertOverrideRow(
       speciesDropped: speciesRequested && saved,
       copiedFromDropped: copiedFromRequested && saved,
       criteriaDropped: criteriaRequested && saved,
+      frenchDropped: frenchRequested && saved,
       conflict: Boolean(options.existing && !res.error && !res.data),
     };
   }
@@ -575,15 +612,22 @@ async function setArchived(ctx: Ctx, body: { scenario_id: string; archived?: unk
 /** The saved row, plus a notice when an optional column could not be stored. */
 function savedResponse(
   data: unknown,
-  dropped: { speciesDropped: boolean; copiedFromDropped: boolean; criteriaDropped?: boolean },
+  dropped: {
+    speciesDropped: boolean;
+    copiedFromDropped: boolean;
+    criteriaDropped?: boolean;
+    frenchDropped?: boolean;
+  },
 ): Response {
   const notice = dropped.speciesDropped
     ? SPECIES_COLUMN_MISSING
     : dropped.criteriaDropped
       ? SUCCESS_CRITERIA_COLUMN_MISSING
-      : dropped.copiedFromDropped
-        ? COPIED_FROM_COLUMN_MISSING
-        : null;
+      : dropped.frenchDropped
+        ? FRENCH_COLUMNS_MISSING
+        : dropped.copiedFromDropped
+          ? COPIED_FROM_COLUMN_MISSING
+          : null;
   if (!notice) return jsonResponse(data);
   const row = data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
   return jsonResponse({ ...row, [SPECIES_NOTICE_KEY]: notice });

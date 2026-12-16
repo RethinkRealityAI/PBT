@@ -44,7 +44,7 @@ import { useResolvedLibraryScenarios, type ResolvedScenario } from '../data/useR
 import { useTrainingSpecies } from '../features/scenarios/useTrainingSpecies';
 import { useObjectionCatalog } from '../features/scenarios/useObjectionCatalog';
 import { FilterChip, LibraryScenarioCard } from '../features/scenarios/LibraryScenarioCard';
-import { libraryCardTitles, libraryCardPetLine } from '../features/scenarios/libraryCardText';
+import { libraryCardTitles, libraryCardPetLine, localizedCardTitleOverride } from '../features/scenarios/libraryCardText';
 import {
   libraryForAnimal,
   libraryGroupOf,
@@ -324,7 +324,7 @@ export function ScenarioLibraryScreen() {
               {visible.map((item) => {
                 const { scenario, override } = item;
                 const { title: cardTitle, objection: eyebrowObjection } = libraryCardTitles(
-                  override?.card_title_override,
+                  localizedCardTitleOverride(override, locale),
                   localizedScenario(scenario, locale).pushback.title,
                 );
                 // Inside one focus area its name would only repeat the

@@ -21,7 +21,7 @@
  * the flag's default_value is returned.
  */
 import { errorResponse, getServiceClient, jsonResponse } from './_shared/admin';
-import { isMissingSpeciesColumn } from './_shared/speciesColumn';
+import { isMissingScenarioFrenchColumn, isMissingSpeciesColumn } from './_shared/speciesColumn';
 import {
   readCategories,
   readTeamObjections,
@@ -65,6 +65,10 @@ interface OverrideRow {
   weight_kg: number | null;
   /** 'dog' | 'cat' — present once 20260925000000_scenario_species.sql is applied. */
   species?: string | null;
+  /** Canadian-French card text — present once 20261216000000_french_team_content.sql is applied. */
+  card_title_fr?: string | null;
+  context_fr?: string | null;
+  opening_line_fr?: string | null;
 }
 
 interface ResolvedSnapshot {
@@ -115,6 +119,22 @@ export function resetSpeciesProbe(): void {
   speciesSelectFailedAt = 0;
 }
 
+/**
+ * The French card text (`card_title_fr`, `context_fr`, `opening_line_fr` —
+ * migration 20261216000000_french_team_content.sql, hand-run, so a deploy may
+ * land first). Tried on top of the species list; a genuinely MISSING column
+ * is remembered for ten minutes like species, and the load falls back to the
+ * species list — French trainees then see the English, as before.
+ */
+const OVERRIDE_COLUMNS_WITH_FRENCH = `${OVERRIDE_COLUMNS_WITH_SPECIES}, card_title_fr, context_fr, opening_line_fr`;
+const FRENCH_REPROBE_MS = 10 * 60_000;
+let frenchSelectFailedAt = 0;
+
+/** Test hook: forget a remembered French-select failure. */
+export function resetFrenchProbe(): void {
+  frenchSelectFailedAt = 0;
+}
+
 type OverrideSelect = (columns: string) => PromiseLike<{ data: unknown; error: unknown }>;
 
 /**
@@ -123,6 +143,25 @@ type OverrideSelect = (columns: string) => PromiseLike<{ data: unknown; error: u
  * select fails.
  */
 export async function selectOverrideRows(select: OverrideSelect, now = Date.now()): Promise<unknown> {
+  if (now - speciesSelectFailedAt >= SPECIES_REPROBE_MS && now - frenchSelectFailedAt >= FRENCH_REPROBE_MS) {
+    const withFrench = await select(OVERRIDE_COLUMNS_WITH_FRENCH);
+    if (!withFrench.error) return withFrench.data;
+    if (isMissingScenarioFrenchColumn(withFrench.error)) {
+      frenchSelectFailedAt = now;
+      console.warn(
+        '[flags-resolve] scenario_overrides French columns missing (apply 20261216000000_french_team_content.sql), retrying without them',
+      );
+    } else if (isMissingSpeciesColumn(withFrench.error)) {
+      // An even older project: no species column either. Remember it, so the
+      // species list below is skipped instead of failing the same way.
+      speciesSelectFailedAt = now;
+      console.warn(
+        '[flags-resolve] scenario_overrides select with species failed (migration pending?), retrying without it',
+        withFrench.error,
+      );
+    }
+    // Anything else (a blip) falls through to the species list below.
+  }
   if (now - speciesSelectFailedAt >= SPECIES_REPROBE_MS) {
     const withSpecies = await select(OVERRIDE_COLUMNS_WITH_SPECIES);
     if (!withSpecies.error) return withSpecies.data;

@@ -329,4 +329,28 @@ describe('objection categories — display localisation', () => {
     expect(localizedObjectionCategory(team, 'en').name).toBe('Probiotics');
     expect(localizedObjectionCategory({ ...team, nameFr: null }, 'fr').name).toBe('Probiotics');
   });
+
+  it('a French description the team wrote is shown in French only', () => {
+    const team: ObjectionCategory = {
+      id: 'category:probiotics',
+      name: 'Probiotics',
+      nameFr: 'Probiotiques',
+      description: 'Gut health supplements.',
+      descriptionFr: 'Les suppléments pour la santé intestinale.',
+      focusArea: null,
+      knowledgeSlugs: [],
+      sortOrder: null,
+      builtIn: false,
+      updatedAt: null,
+    };
+    expect(localizedObjectionCategory(team, 'fr').description).toBe('Les suppléments pour la santé intestinale.');
+    expect(localizedObjectionCategory(team, 'en').description).toBe('Gut health supplements.');
+    // A built-in the team redescribed AND translated: their French wins.
+    const base = builtIn('weight');
+    const edited = mergeCategories([
+      { ...base, description: 'Heavier pets.', descriptionFr: 'Les animaux plus lourds.' },
+    ]).find((c) => c.id === 'weight')!;
+    expect(localizedObjectionCategory(edited, 'fr').description).toBe('Les animaux plus lourds.');
+    expect(localizedObjectionCategory(edited, 'en').description).toBe('Heavier pets.');
+  });
 });

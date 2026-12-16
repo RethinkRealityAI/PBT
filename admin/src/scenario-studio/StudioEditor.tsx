@@ -724,6 +724,16 @@ export function StudioEditor(props: StudioEditorProps) {
           duration: 10000,
         });
       }
+      if (notice === 'french_columns_missing') {
+        // The scenario saved; only its French text couldn't be stored yet, so
+        // French trainees keep seeing the English.
+        toast({
+          message:
+            'Saved — but the French version couldn’t be stored yet (a database update is pending), so trainees using the app in French still see the English.',
+          tone: 'info',
+          duration: 10000,
+        });
+      }
       if (notice === 'species_column_missing') {
         setSpeciesPending(true);
         // Published before we knew the species couldn't be stored (the

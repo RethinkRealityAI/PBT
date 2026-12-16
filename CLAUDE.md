@@ -116,6 +116,7 @@ long-lived key). `npm run check:bundle` fails if a key-shaped string
 | `suggestField` (admin `scenarioAi`)       | `admin-scenario-ai`   | `gemini-3-flash-preview`                | Legacy per-field wizard (admin, `scenarios.write`) — no UI calls it since the Scenario Studio |
 | `askScenarioAgent` (admin `scenario-studio/api`) | `admin-scenario-agent` | `gemini-3-flash-preview` (JSON, low thinking) | Scenario Studio assistant (admin, `scenarios.write`) — proposals only, never writes |
 | `suggestObjectionCoaching` (admin `scenario-studio/api`) | `admin-objection-coaching` | `gemini-3-flash-preview` (JSON, low thinking) | Objection editor's "Suggest hidden concerns and coaching" (admin, `scenarios.write`) — drafts the five coaching lists from the objection, its animals and its SERVER-resolved category (grounded in that category's documents, roleplay scope); only ever ADDS to the boxes, never saves. The Studio assistant can't write objection coaching and now says so instead of offering a backstory |
+| `translateToFrench` (admin `scenario-studio/api`) | `admin-translate` | `gemini-3-flash-preview` (JSON, low thinking) | "Translate to French" in the Studio's French sections (Publish step, objection editor, category editor) — drafts Canadian-French from the English the team wrote (`src/shared/ai/frenchTranslation.ts`: per-kind fields + caps, the translator glossary, English sent as JSON data); fills the boxes only, never saves (admin, `scenarios.write`) |
 | `inspectScenario` (admin `scenario-studio/api`)  | `admin-scenario-inspect` | — (no model call)                   | Exact customer prompt + retrieved passages for a draft (admin, `scenarios.read`) |
 | `recordAnonymousSession` (useTextChat) / `claimAnonymousSessions` (backfill) | `session-save` | — (no model call) | Records an ANONYMOUS session (owned by the device id); on sign-in, hands this device's anonymous rows to the account |
 | `recordQuizResult` / `claimQuizResults` (`features/quiz/recordQuizResult.ts`) | `echo-quiz-save` | — (no model call) | Records every completed ECHO quiz (letters + timings; signed-in or device-owned); on sign-in, claims this device's quiz — see "ECHO quiz analytics" |
@@ -1325,6 +1326,15 @@ French). This is a hard invariant, not a feature:
   (`src/app/providers/LanguageProvider.tsx`); non-React code calls
   `translate(locale, key)` from `src/i18n/translate.ts`. Never hardcode
   user-visible strings in components.
+- **Team-written content has its own French**, typed (or drafted with
+  "Translate to French") in the admin portal and stored next to the English:
+  objections (`title_fr`, `example_fr`, `coaching.fr`), categories (`name_fr`,
+  `description_fr`) and Studio scenarios (`card_title_fr`, `context_fr`,
+  `opening_line_fr` → `Scenario.l10n.fr`, read by `localizedScenario` and
+  `localizedCardTitleOverride`). Empty = the English is shown. The scenario /
+  category French columns arrive with the hand-run migration
+  `20261216000000_french_team_content.sql`; until it is applied, reads fall
+  back and saves answer `_notice: 'french_columns_missing'`.
 - AI output language is threaded through the prompt builders'
   `locale` option (`promptBuilders.ts`), NOT the catalogs. Voice speech
   config follows `LOCALE_BCP47`.

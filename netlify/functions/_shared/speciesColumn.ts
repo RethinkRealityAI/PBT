@@ -32,3 +32,18 @@ export function isMissingSuccessCriteriaColumn(error: unknown): boolean {
   if (e.code !== 'PGRST204' && e.code !== '42703') return false;
   return /\bsuccess_criteria\b/i.test(typeof e.message === 'string' ? e.message : '');
 }
+
+/**
+ * The French columns of `scenario_overrides` (card_title_fr, context_fr,
+ * opening_line_fr — 20261216000000_french_team_content.sql). One test for all
+ * three: they arrive together. Must name one of them — any other missing
+ * column is a real fault and keeps failing loudly.
+ */
+export const SCENARIO_FRENCH_COLUMNS = ['card_title_fr', 'context_fr', 'opening_line_fr'] as const;
+
+export function isMissingScenarioFrenchColumn(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { code?: unknown; message?: unknown };
+  if (e.code !== 'PGRST204' && e.code !== '42703') return false;
+  return /\b(card_title_fr|context_fr|opening_line_fr)\b/i.test(typeof e.message === 'string' ? e.message : '');
+}

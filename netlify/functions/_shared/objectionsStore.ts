@@ -200,6 +200,34 @@ function iconColumnKnownMissing(now = Date.now()): boolean {
 /** Test hook: forget a remembered missing icon column. */
 export function resetCategoryIconProbe(): void {
   categoryIconColumnMissingAt = null;
+  categoryDescriptionFrMissingAt = null;
+}
+
+export const FRENCH_TEAM_CONTENT_MIGRATION = '20261216000000_french_team_content.sql';
+
+/**
+ * Same handling for `scenario_objection_categories.description_fr`
+ * (migration 20261216000000_french_team_content.sql): named, so no other
+ * missing column is swallowed.
+ */
+export function isMissingCategoryDescriptionFrColumn(error: unknown): boolean {
+  const e = codeAndMessage(error);
+  if (!e || (e.code !== 'PGRST204' && e.code !== '42703')) return false;
+  return /\bdescription_fr\b/i.test(e.message);
+}
+
+let categoryDescriptionFrMissingAt: number | null = null;
+
+function descriptionFrColumnKnownMissing(now = Date.now()): boolean {
+  if (categoryDescriptionFrMissingAt === null) return false;
+  if (now - categoryDescriptionFrMissingAt < ICON_REPROBE_MS) return true;
+  categoryDescriptionFrMissingAt = null;
+  return false;
+}
+
+/** The optional columns (icon, description_fr) the database is not known to lack. */
+function optionalCategoryColumns(): string {
+  return `${iconColumnKnownMissing() ? '' : ', icon'}${descriptionFrColumnKnownMissing() ? '' : ', description_fr'}`;
 }
 
 /**
@@ -208,16 +236,12 @@ export function resetCategoryIconProbe(): void {
  * either way (`icon` is read tolerantly by `rowToCategory`).
  */
 export function categoryReadColumns(): typeof CATEGORY_READ_COLUMNS {
-  return (iconColumnKnownMissing()
-    ? CATEGORY_READ_COLUMNS
-    : `${CATEGORY_READ_COLUMNS}, icon`) as typeof CATEGORY_READ_COLUMNS;
+  return `${CATEGORY_READ_COLUMNS}${optionalCategoryColumns()}` as typeof CATEGORY_READ_COLUMNS;
 }
 
 /** The admin list's category columns (lifecycle included), `icon` as above. */
 export function categoryAdminColumns(): typeof CATEGORY_ADMIN_COLUMNS {
-  return (iconColumnKnownMissing()
-    ? CATEGORY_ADMIN_COLUMNS
-    : `${CATEGORY_ADMIN_COLUMNS}, icon`) as typeof CATEGORY_ADMIN_COLUMNS;
+  return `${CATEGORY_ADMIN_COLUMNS}${optionalCategoryColumns()}` as typeof CATEGORY_ADMIN_COLUMNS;
 }
 
 /**
@@ -231,21 +255,53 @@ export function categoryAdminColumns(): typeof CATEGORY_ADMIN_COLUMNS {
  */
 export async function withCategoryIconFallback<R extends { error: unknown }>(
   run: () => PromiseLike<R>,
-): Promise<R & { iconDropped?: boolean }> {
-  const first = await run();
-  if (!first.error || !isMissingCategoryIconColumn(first.error)) return first;
-  categoryIconColumnMissingAt = Date.now();
-  console.warn(
-    `[objections] scenario_objection_categories.icon missing — apply ${CATEGORY_ICONS_MIGRATION}; categories read and save without their icon`,
-  );
-  const second = await run();
-  return Object.assign(second, { iconDropped: true });
+): Promise<R & { iconDropped?: boolean; descriptionFrDropped?: boolean }> {
+  let iconDropped = false;
+  let descriptionFrDropped = false;
+  // At most three runs: each retry marks a different optional column missing.
+  for (let attempt = 0; ; attempt++) {
+    const res = await run();
+    if (!res.error || attempt >= 2) {
+      return Object.assign(res, {
+        ...(iconDropped ? { iconDropped } : {}),
+        ...(descriptionFrDropped ? { descriptionFrDropped } : {}),
+      });
+    }
+    if (!iconDropped && isMissingCategoryIconColumn(res.error)) {
+      categoryIconColumnMissingAt = Date.now();
+      iconDropped = true;
+      console.warn(
+        `[objections] scenario_objection_categories.icon missing — apply ${CATEGORY_ICONS_MIGRATION}; categories read and save without their icon`,
+      );
+      continue;
+    }
+    if (!descriptionFrDropped && isMissingCategoryDescriptionFrColumn(res.error)) {
+      categoryDescriptionFrMissingAt = Date.now();
+      descriptionFrDropped = true;
+      console.warn(
+        `[objections] scenario_objection_categories.description_fr missing — apply ${FRENCH_TEAM_CONTENT_MIGRATION}; categories read and save without their French description`,
+      );
+      continue;
+    }
+    return Object.assign(res, {
+      ...(iconDropped ? { iconDropped } : {}),
+      ...(descriptionFrDropped ? { descriptionFrDropped } : {}),
+    });
+  }
 }
 
-/** A category write's columns, minus `icon` while the column is known to be missing. */
+/**
+ * A category write's columns, minus the optional ones (`icon`,
+ * `description_fr`) while the database is known to lack them. Returns the
+ * same object when nothing is stripped.
+ */
 export function withoutIconColumn<T extends Record<string, unknown>>(columns: T): T {
-  if (!iconColumnKnownMissing() || !('icon' in columns)) return columns;
-  const { icon: _icon, ...rest } = columns;
+  const dropIcon = iconColumnKnownMissing() && 'icon' in columns;
+  const dropFr = descriptionFrColumnKnownMissing() && 'description_fr' in columns;
+  if (!dropIcon && !dropFr) return columns;
+  const rest: Record<string, unknown> = { ...columns };
+  if (dropIcon) delete rest.icon;
+  if (dropFr) delete rest.description_fr;
   return rest as T;
 }
 

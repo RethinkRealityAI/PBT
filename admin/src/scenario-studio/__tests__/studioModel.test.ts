@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  untranslatedScenarioFields,
   ALL_OBJECTIONS,
   NO_CATEGORY,
   entryCategoryId,
@@ -89,6 +90,10 @@ const COLUMN_KIND: Record<
   prompt_suffix: 'editable',
   success_criteria: 'editable',
   card_title_override: 'editable',
+  // The French version of the trainee-facing text (Publish step).
+  card_title_fr: 'editable',
+  context_fr: 'editable',
+  opening_line_fr: 'editable',
   // Retired — not shown to trainees since 2026-11-07 (the Training library
   // card has no start button, no "More info" panel and no subtitle, and takes
   // each trainee's own ECHO colour). The columns and their stored values stay
@@ -282,6 +287,22 @@ describe('readiness', () => {
     expect(canPublish(without)).toBe(true);
     const withIt = readiness({ ...complete, success_criteria: 'Books a recheck.' }, ctx());
     expect(withIt.find((i) => i.key === 'success-criteria')!.ok).toBe(true);
+  });
+
+  it('recommends (never requires) a French version of the text trainees read', () => {
+    // Nothing written in English: nothing to translate, no row.
+    const bare = { ...complete, card_title_override: null, context_override: null, opening_line_override: null };
+    expect(readiness(bare, ctx()).find((i) => i.key === 'french')).toBeUndefined();
+    const english = { ...bare, card_title_override: 'Hairballs', opening_line_override: 'All cats get them.' };
+    const row = readiness(english, ctx()).find((i) => i.key === 'french')!;
+    expect(row.ok).toBe(false);
+    expect(row.level).toBe('recommended');
+    expect(row.step).toBe('publish');
+    expect(row.detail).toContain('Card title, Opening line');
+    expect(untranslatedScenarioFields({ ...english, card_title_fr: 'Les boules de poils' })).toEqual(['Opening line']);
+    const done = readiness({ ...english, card_title_fr: 'Les boules de poils', opening_line_fr: 'Ils en ont tous.' }, ctx());
+    expect(done.find((i) => i.key === 'french')!.ok).toBe(true);
+    expect(canPublish(readiness(english, ctx()))).toBe(canPublish(done));
   });
 
   it('lets an untested scenario publish — testing is recommended, not required', () => {

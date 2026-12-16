@@ -27,6 +27,7 @@ import handler, {
   COPIED_FROM_COLUMN_MISSING,
   SPECIES_COLUMN_MISSING,
   SUCCESS_CRITERIA_COLUMN_MISSING,
+  FRENCH_COLUMNS_MISSING,
   UNKNOWN_OBJECTION_MESSAGE,
   isMissingSpeciesColumn,
   pickWritable,
@@ -863,5 +864,50 @@ describe('GET ?op=capabilities', () => {
       jsonRequest('admin-scenario-overrides?op=capabilities', null, { method: 'GET', headers: { authorization: 'Bearer admin' } }),
     );
     expect(await res.json()).toEqual({ species: true, archive: false, cats: 'off' });
+  });
+});
+
+describe('French card text (card_title_fr, context_fr, opening_line_fr)', () => {
+  /** A database that predates 20261216000000_french_team_content.sql. */
+  function withoutFrenchColumns(payload: Bag): SbResult {
+    if ('card_title_fr' in payload || 'context_fr' in payload || 'opening_line_fr' in payload) {
+      return {
+        data: null,
+        error: {
+          code: 'PGRST204',
+          message: "Could not find the 'context_fr' column of 'scenario_overrides' in the schema cache",
+        },
+      };
+    }
+    return { data: payload, error: null };
+  }
+
+  it('are writable columns, capped like their English', async () => {
+    expect(
+      pickWritable({ scenario_id: 'admin:x', card_title_fr: 'Titre', context_fr: 'Contexte', opening_line_fr: 'Bonjour' }),
+    ).toMatchObject({ card_title_fr: 'Titre', context_fr: 'Contexte', opening_line_fr: 'Bonjour' });
+    overridesTable(null);
+    const res = await save({ ...ROW, opening_line_fr: 'Bonjour.' });
+    expect(res.status).toBe(200);
+    expect(upserts()[0].opening_line_fr).toBe('Bonjour.');
+    expect(await res.json()).not.toHaveProperty('_notice');
+    expect((await save({ ...ROW, card_title_fr: 'x'.repeat(121) })).status).toBe(400);
+  });
+
+  it('retry without all three when they are missing, and say so', async () => {
+    overridesTable(null, withoutFrenchColumns);
+    const res = await save({ ...ROW, card_title_fr: 'Titre', context_fr: null });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Bag)._notice).toBe(FRENCH_COLUMNS_MISSING);
+    const [first, retry] = upserts();
+    const { card_title_fr: _t, context_fr: _c, ...rest } = first;
+    expect(retry).toEqual(rest);
+  });
+
+  it('dropped blanks save silently — nothing was lost', async () => {
+    overridesTable(null, withoutFrenchColumns);
+    const res = await save({ ...ROW, card_title_fr: null, context_fr: '  ', opening_line_fr: null });
+    expect(res.status).toBe(200);
+    expect(await res.json()).not.toHaveProperty('_notice');
   });
 });

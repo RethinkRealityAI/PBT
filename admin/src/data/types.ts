@@ -238,6 +238,14 @@ export interface ScenarioOverrideRow {
   info_modal_body: string | null;
   start_button_label: string | null;
   card_driver_override: DriverKey | null;
+  /**
+   * Canadian-French card title / backstory / opening line (empty = trainees
+   * using the app in French see the English). Columns added by migration
+   * 20261216000000_french_team_content.sql; absent before it is applied.
+   */
+  card_title_fr?: string | null;
+  context_fr?: string | null;
+  opening_line_fr?: string | null;
   breed: string | null;
   life_stage: string | null;
   pushback_id: string | null;
