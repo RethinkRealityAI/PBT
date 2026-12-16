@@ -11,7 +11,7 @@
  * The readiness checklist is the same `readiness()` the header's Publish
  * button consults, with a "Fix it →" jump to the step that fixes each item.
  */
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { COLOR } from '../../lib/tokens';
 import { Button, InlineAlert } from '../../primitives/form';
 import { SCENARIO_LIMITS } from '../../../../src/shared/scenarios/limits';
@@ -29,7 +29,7 @@ import { CardPreview, libraryCardPreview } from '../CardPreview';
 import { CatSwitchNotice } from '../CatSwitchNotice';
 import { FrenchVersionSection } from './FrenchVersionSection';
 import type { CatSwitchState } from '../api';
-import { STUDIO_STEPS, canPublish, readiness, stepIndex, type ReadinessItem } from '../studioModel';
+import { STUDIO_STEPS, TRAINEE_SCREENS, canPublish, readiness, stepIndex, type ReadinessItem } from '../studioModel';
 import type { StepProps } from '../types';
 import { useObjectionsContext } from '../objections/ObjectionsContext';
 
@@ -193,10 +193,29 @@ export function PublishStep(props: PublishStepProps) {
             : `${requiredOpen} required ${requiredOpen === 1 ? 'thing is' : 'things are'} missing before trainees can see it.`
         }
       >
+        {/* One place for everything a scenario puts in front of trainees,
+            grouped by the screen they meet it on. */}
         <ul aria-label="Readiness checklist" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
-          {items.map((item) => (
-            <ReadinessRow key={item.key} item={item} onFix={() => goTo(item.step)} />
-          ))}
+          {TRAINEE_SCREENS.map((screen) => {
+            const rows = items.filter((i) => (i.screen ?? 'setup') === screen.key);
+            if (rows.length === 0) return null;
+            const open = rows.filter((i) => !i.ok).length;
+            return (
+              <Fragment key={screen.key}>
+                <li role="presentation" style={{ marginTop: screen.key === 'setup' ? 0 : 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                    <h4 style={{ margin: 0, fontSize: 13, fontWeight: 700, color: COLOR.ink }}>{screen.label}</h4>
+                    <span style={{ fontSize: 12, color: COLOR.inkMute }}>
+                      {open === 0 ? 'All set' : `${open} to look at`} · {screen.hint}
+                    </span>
+                  </div>
+                </li>
+                {rows.map((item) => (
+                  <ReadinessRow key={item.key} item={item} onFix={() => goTo(item.step)} />
+                ))}
+              </Fragment>
+            );
+          })}
         </ul>
       </StudioSection>
 

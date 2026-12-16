@@ -51,6 +51,10 @@ import {
 import { useObjectionsContext } from './ObjectionsContext';
 import { HIDDEN_CONCERNS_WHY } from '../readinessWarnings';
 
+
+/** Pause after the admin stops typing before a new objection drafts its own tips. */
+export const AUTO_DRAFT_DELAY_MS = 1500;
+
 export interface ObjectionEditorProps {
   open: boolean;
   onClose: () => void;
@@ -350,6 +354,40 @@ function EditorBody({
       setSuggesting(false);
     }
   }
+
+  // A NEW objection drafts its own trainee tips (What earns credit) and their
+  // French as soon as the name and the owner's line are in. Without tips, every
+  // scenario built on it shows the same general tips on its opening screen —
+  // the gap Uspire found on Dec 16, 2026. Once per editor, only into empty
+  // boxes, and nothing is saved until the admin presses Add objection.
+  const isNewObjection = !objection;
+  const autoDraft = useRef<'idle' | 'drafting' | 'translate' | 'done'>('idle');
+  const [autoTick, setAutoTick] = useState(0);
+  const hintsEmpty = HINT_COACHING_KEYS.every((k) => coachingLines(form.coaching[k]).length === 0);
+  useEffect(() => {
+    if (!isNewObjection || !canWrite || autoDraft.current !== 'idle' || !canSuggest || !hintsEmpty) return;
+    const t = window.setTimeout(() => {
+      if (autoDraft.current !== 'idle') return;
+      autoDraft.current = 'drafting';
+      setCoachingOpen(true);
+      void suggestCoaching().finally(() => {
+        autoDraft.current = 'translate';
+        setAutoTick((n) => n + 1);
+      });
+    }, AUTO_DRAFT_DELAY_MS);
+    return () => window.clearTimeout(t);
+    // Re-armed while the admin is still typing the name or the owner's line.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNewObjection, canWrite, canSuggest, hintsEmpty, form.title, form.example]);
+  useEffect(() => {
+    if (autoDraft.current !== 'translate' || french.busy) return;
+    autoDraft.current = 'done';
+    const drafted = HINT_COACHING_KEYS.some((k) => coachingLines(formRef.current.coaching[k]).length > 0);
+    if (!drafted) return;
+    setFrenchOpen(true);
+    translateObjection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoTick, french.busy]);
 
   const generalError = visibleErrors.general ?? null;
   const fieldErrorCount = Object.keys(visibleErrors).filter((k) => k !== 'general').length;
