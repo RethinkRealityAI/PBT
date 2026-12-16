@@ -123,6 +123,12 @@ export const DIFFICULTY_DESCRIPTIONS: Record<Difficulty, string> = {
 // Scenario shape
 // ─────────────────────────────────────────────────────────────
 
+/** A scenario's translatable display text, as the team wrote it. */
+export interface ScenarioTextL10n {
+  context?: string;
+  openingLine?: string;
+}
+
 export interface Scenario {
   /**
    * Which animal the scenario is about. Absent = dog: every scenario written
@@ -152,6 +158,14 @@ export interface Scenario {
   openingLine?: string;
   /** Dog weight in kg, as a string (e.g. "32.5"). Optional — absent means not specified. */
   weightKg?: string;
+  /**
+   * The team's own translations of the display text (a Studio scenario's
+   * "French version"), keyed by locale. Display only: `localizedScenario`
+   * reads it, the prompts keep the canonical text (the customer prompt's
+   * language block makes the AI answer in French), and `sanitizeScenario`
+   * drops it on the server.
+   */
+  l10n?: Partial<Record<'fr', ScenarioTextL10n>>;
   /**
    * Retrieval targeting — clinical focus area key (see
    * `src/shared/knowledge/focusAreas.ts`). When set, RAG retrieval for this

@@ -14,6 +14,7 @@ import { DEFAULT_TEMPLATES, getDefaultTemplate, sampleVars } from '../../src/sha
 import type { EmailBlock } from '../../src/shared/email/types';
 import { can, errorResponse, jsonResponse, requireAdmin, writeAuditLog } from './_shared/admin';
 import { loadEmailSettings, sendTemplateEmail } from './_shared/mailer';
+import { toEmailLocale } from '../../src/shared/email/locale';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const BLOCK_TYPES = new Set(['heading', 'paragraph', 'button', 'callout', 'list', 'meta', 'code', 'divider']);
@@ -112,6 +113,7 @@ export default async (req: Request): Promise<Response> => {
       templateKey: key,
       to,
       vars: sampleVars(key),
+      locale: toEmailLocale(body.locale),
       meta: { test: true, actor: ctx.user.id },
     });
     return jsonResponse(result, { status: result.ok ? 200 : 502 });

@@ -15,7 +15,13 @@
  * email_log so it survives cold starts.
  */
 import { errorResponse, getServiceClient, jsonResponse, requireUser } from './_shared/admin';
-import { loadEmailSettings, sendTemplateEmail } from './_shared/mailer';
+import { loadEmailSettings, profileLocale, sendTemplateEmail } from './_shared/mailer';
+import {
+  formatEmailDateTime,
+  isEmailLocaleTag,
+  toEmailLocale,
+  type EmailLocale,
+} from '../../src/shared/email/locale';
 
 const RATE_LIMIT = 3;
 const WINDOW_MINUTES = 15;
@@ -35,8 +41,12 @@ export default async (req: Request): Promise<Response> => {
 
   const op = String(body.op ?? 'request');
 
-  if (op === 'confirm') return confirmPasswordChange(req);
-  if (op === 'welcome') return sendWelcome(req);
+  // The app sends the language it is showing right now; that wins over the
+  // profile, which may not have synced yet (e.g. right after sign-up).
+  const requested: EmailLocale | null = isEmailLocaleTag(body.locale) ? toEmailLocale(body.locale) : null;
+
+  if (op === 'confirm') return confirmPasswordChange(req, requested);
+  if (op === 'welcome') return sendWelcome(req, requested);
   if (op !== 'request') return errorResponse(400, `Unknown op: ${op}`);
 
   const email = String(body.email ?? '').trim().toLowerCase();
@@ -78,6 +88,7 @@ export default async (req: Request): Promise<Response> => {
     templateKey: 'password_reset',
     to: email,
     settings,
+    locale: requested ?? (await profileLocale(sb, data.user?.id)),
     meta: { scope },
     vars: {
       name: displayNameFor(data.user?.user_metadata, email),
@@ -90,7 +101,7 @@ export default async (req: Request): Promise<Response> => {
 };
 
 /** Signed-in caller telling us their password just changed — send the notice. */
-async function confirmPasswordChange(req: Request): Promise<Response> {
+async function confirmPasswordChange(req: Request, requested: EmailLocale | null): Promise<Response> {
   const ctx = await requireUser(req);
   if (ctx instanceof Response) return ctx;
   const email = ctx.user.email;
@@ -98,18 +109,20 @@ async function confirmPasswordChange(req: Request): Promise<Response> {
 
   const { data: profile } = await ctx.sb
     .from('profiles')
-    .select('display_name')
+    .select('display_name, locale')
     .eq('user_id', ctx.user.id)
     .maybeSingle();
+  const locale = requested ?? toEmailLocale(profile?.locale);
 
   await sendTemplateEmail({
     sb: ctx.sb,
     templateKey: 'password_changed',
     to: email,
+    locale,
     meta: { user_id: ctx.user.id },
     vars: {
       name: profile?.display_name || email.split('@')[0],
-      changedAt: new Date().toUTCString(),
+      changedAt: formatEmailDateTime(new Date(), locale),
     },
   });
   return jsonResponse({ ok: true });
@@ -120,7 +133,7 @@ async function confirmPasswordChange(req: Request): Promise<Response> {
  * new user's own JWT, so it can't be used to mail arbitrary addresses, and it
  * only ever sends to the caller's own address.
  */
-async function sendWelcome(req: Request): Promise<Response> {
+async function sendWelcome(req: Request, requested: EmailLocale | null): Promise<Response> {
   const ctx = await requireUser(req);
   if (ctx instanceof Response) return ctx;
   const email = ctx.user.email;
@@ -129,7 +142,7 @@ async function sendWelcome(req: Request): Promise<Response> {
   const settings = await loadEmailSettings(ctx.sb);
   const { data: profile } = await ctx.sb
     .from('profiles')
-    .select('display_name')
+    .select('display_name, locale')
     .eq('user_id', ctx.user.id)
     .maybeSingle();
 
@@ -138,6 +151,7 @@ async function sendWelcome(req: Request): Promise<Response> {
     templateKey: 'welcome',
     to: email,
     settings,
+    locale: requested ?? toEmailLocale(profile?.locale),
     meta: { user_id: ctx.user.id },
     vars: {
       name: profile?.display_name || displayNameFor(ctx.user.user_metadata, email),

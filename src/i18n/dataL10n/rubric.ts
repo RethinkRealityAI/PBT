@@ -29,10 +29,10 @@ import { DEFAULT_LOCALE, type Locale } from '../locales';
  * exactly what `promptBuilders.ts` wants (English scaffolding, localized
  * OUTPUT).
  *
- * ADMIN OVERRIDES WIN. `localizedResolvedDimension` only swaps in the
- * translation when the resolved value is still the canonical English default;
- * a label an admin typed in the Simulation screen is shown verbatim, because
- * we cannot know what language they authored it in.
+ * ADMIN OVERRIDES WIN. French the team typed in AI tuning (`labelFr`, …) is
+ * used first. Otherwise `localizedResolvedDimension` only swaps in the
+ * built-in translation when the resolved value is still the canonical English
+ * default; an English label an admin typed is shown verbatim.
  */
 
 /** The trainee-facing fields of a scoring dimension. */
@@ -96,19 +96,22 @@ export function localizedResolvedDimension(
   dim: ResolvedDimension,
   locale: Locale,
 ): ResolvedDimension {
+  if (locale === DEFAULT_LOCALE) return dim;
+  // French the team wrote in AI tuning wins, field by field.
+  const team = locale === 'fr' ? dim.fr : undefined;
   const l10n = dimensionL10n(dim.key, locale);
-  if (!l10n) return dim;
   const canonical = DIMENSIONS.find((d) => d.key === dim.key);
-  if (!canonical) return dim;
+  if (!team && (!l10n || !canonical)) return dim;
+  const builtIn = (current: string, english: string | undefined, french: string | undefined) =>
+    french !== undefined && current === english ? french : current;
   return {
     ...dim,
-    label: dim.label === canonical.label ? l10n.label : dim.label,
+    label: team?.label ?? builtIn(dim.label, canonical?.label, l10n?.label),
     description:
-      dim.description === canonical.description ? l10n.description : dim.description,
+      team?.description ?? builtIn(dim.description, canonical?.description, l10n?.description),
     excellentExample:
-      dim.excellentExample === canonical.bands.excellent.example
-        ? l10n.excellentExample
-        : dim.excellentExample,
+      team?.excellentExample ??
+      builtIn(dim.excellentExample, canonical?.bands.excellent.example, l10n?.excellentExample),
   };
 }
 

@@ -27,6 +27,7 @@ import type {
   ObjectionCoachingRequest,
   ObjectionCoachingResponse,
 } from '../../../src/shared/ai/objectionCoaching';
+import type { TranslateRequest, TranslateResponse } from '../../../src/shared/ai/frenchTranslation';
 
 /** Ask the Studio assistant for its next turn. */
 export function askScenarioAgent(req: ScenarioAgentRequest): Promise<ScenarioAgentResponse> {
@@ -39,6 +40,14 @@ export function askScenarioAgent(req: ScenarioAgentRequest): Promise<ScenarioAge
  */
 export function suggestObjectionCoaching(req: ObjectionCoachingRequest): Promise<ObjectionCoachingResponse> {
   return postJson<ObjectionCoachingResponse>('admin-objection-coaching', req);
+}
+
+/**
+ * A Canadian-French draft of English the team wrote ("Translate to French").
+ * Nothing is saved: the editor puts it in the French boxes to review.
+ */
+export function translateToFrench(req: TranslateRequest): Promise<TranslateResponse> {
+  return postJson<TranslateResponse>('admin-translate', req);
 }
 
 /** The exact customer prompt + retrieved passages for a draft. */

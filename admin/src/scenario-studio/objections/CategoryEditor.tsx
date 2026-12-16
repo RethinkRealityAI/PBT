@@ -31,7 +31,9 @@ import {
   type AdminObjectionCategory,
   type ObjectionCategory,
 } from '../../../../src/shared/scenarios/objectionCategories';
-import { FieldBlock, TextArea, TextInput } from '../ui';
+import { AssistButton, FieldBlock, TextArea, TextInput } from '../ui';
+import { useFrenchDraft } from '../useFrenchDraft';
+import type { TranslateValue } from '../../../../src/shared/ai/frenchTranslation';
 import { missingKnowledgeSlugs } from '../studioModel';
 import type { KnowledgeState } from '../types';
 import { DocumentPicker } from '../steps/DocumentPicker';
@@ -106,7 +108,14 @@ function EditorBody({
   const can = useCan();
   const toast = useToast();
   const confirm = useConfirm();
-  const ids = { name: useId(), nameFr: useId(), description: useId(), topic: useId(), icon: useId() };
+  const ids = {
+    name: useId(),
+    nameFr: useId(),
+    description: useId(),
+    descriptionFr: useId(),
+    topic: useId(),
+    icon: useId(),
+  };
 
   const [baseline, setBaseline] = useState<CategoryForm>(() =>
     category ? formFromCategory(category) : emptyCategoryForm(),
@@ -119,7 +128,8 @@ function EditorBody({
   const [base, setBase] = useState<string | null>(category?.updatedAt ?? null);
   /** Someone else saved it meanwhile; their version (when the server sent it). */
   const [theirs, setTheirs] = useState<ObjectionCategory | null>(null);
-  const [frenchOpen, setFrenchOpen] = useState(Boolean(baseline.nameFr));
+  const [frenchOpen, setFrenchOpen] = useState(Boolean(baseline.nameFr || baseline.descriptionFr));
+  const french = useFrenchDraft();
   const [uploadOpen, setUploadOpen] = useState(false);
   /** Uploaded during this visit: real even before the refetched library lists them. */
   const [recent, setRecent] = useState<string[]>([]);
@@ -177,6 +187,39 @@ function EditorBody({
     setForm((f) => ({ ...f, ...p }));
   }
 
+  // "Translate to French": the empty French boxes whose English is written,
+  // or both when both already have French.
+  const frenchSource = [
+    { key: 'name' as const, english: form.name.trim(), filled: form.nameFr.trim() !== '' },
+    { key: 'description' as const, english: form.description.trim(), filled: form.descriptionFr.trim() !== '' },
+  ].filter((t) => t.english !== '');
+  const frenchEmpty = frenchSource.filter((t) => !t.filled);
+  const frenchPlan = { anyEmpty: frenchEmpty.length > 0, targets: frenchEmpty.length ? frenchEmpty : frenchSource };
+
+  function translateCategory() {
+    if (!canWrite) return;
+    const { targets } = frenchPlan;
+    const fields: Record<string, TranslateValue> = {};
+    for (const t of targets) fields[t.key] = t.english;
+    void french.translate({
+      kind: 'category',
+      fields,
+      saveLabel: form.id ? 'Save changes' : 'Add category',
+      apply: (fr) => {
+        const next: Partial<CategoryForm> = {};
+        for (const t of targets) {
+          const value = fr[t.key];
+          if (typeof value !== 'string' || !value.trim()) continue;
+          if (t.key === 'name') next.nameFr = value;
+          else next.descriptionFr = value;
+        }
+        const filled = Object.keys(next).length;
+        if (filled) update(next);
+        return filled;
+      },
+    });
+  }
+
   guard.current = () => {
     if (busy) return false;
     if (canWrite && dirty) {
@@ -232,7 +275,7 @@ function EditorBody({
     setBusy(true);
     setError(null);
     try {
-      const { category: saved, dropped, iconNotSaved } = await api.saveCategory(
+      const { category: saved, dropped, iconNotSaved, frenchNotSaved } = await api.saveCategory(
         categoryFormToWrite(form),
         form.id ? base : undefined,
       );
@@ -253,6 +296,13 @@ function EditorBody({
           tone: 'info',
           message:
             'Saved — but the icon needs a database update before it can be stored. Trainees see an icon picked from the name meanwhile.',
+        });
+      }
+      if (frenchNotSaved) {
+        toast({
+          tone: 'info',
+          message:
+            'Saved — but the French description needs a database update before it can be stored. Trainees using the app in French see the English meanwhile.',
         });
       }
       onSaved?.(saved);
@@ -456,6 +506,33 @@ function EditorBody({
         open={frenchOpen}
         onToggle={() => setFrenchOpen((v) => !v)}
       >
+        {canWrite && (
+          <div style={{ display: 'grid', gap: 6, justifyItems: 'start' }}>
+            <AssistButton
+              disabled={french.busy || !form.name.trim()}
+              aria-busy={french.busy || undefined}
+              onClick={translateCategory}
+            >
+              {french.busy ? 'Translating…' : frenchPlan.anyEmpty ? 'Translate to French' : 'Translate again'}
+            </AssistButton>
+            <div aria-live="polite" style={{ fontSize: 12, lineHeight: 1.5 }}>
+              {!form.name.trim() ? (
+                <span style={{ color: COLOR.inkMute }}>Write the English name first.</span>
+              ) : french.note ? (
+                <span
+                  role={french.note.tone === 'error' ? 'alert' : undefined}
+                  style={{ color: french.note.tone === 'error' ? COLOR.danger : COLOR.inkSoft, fontWeight: 600 }}
+                >
+                  {french.note.text}
+                </span>
+              ) : frenchPlan.anyEmpty ? (
+                <span style={{ color: COLOR.inkMute }}>Fills the empty French boxes from the English name and description.</span>
+              ) : (
+                <span style={{ color: COLOR.inkMute }}>Both boxes have French. Translating again replaces it.</span>
+              )}
+            </div>
+          </div>
+        )}
         <FieldBlock
           label="Name in French"
           htmlFor={ids.nameFr}
@@ -470,6 +547,23 @@ function EditorBody({
             disabled={!canWrite}
             placeholder="e.g. Probiotiques"
             onChange={(e) => update({ nameFr: e.target.value })}
+          />
+        </FieldBlock>
+        <FieldBlock
+          label="Description in French"
+          htmlFor={ids.descriptionFr}
+          optional
+          count={{ value: form.descriptionFr.trim().length, max: CATEGORY_LIMITS.descriptionMax }}
+          error={visibleErrors.descriptionFr}
+        >
+          <TextArea
+            id={ids.descriptionFr}
+            lang="fr-CA"
+            rows={2}
+            value={form.descriptionFr}
+            disabled={!canWrite}
+            onChange={(e) => update({ descriptionFr: e.target.value })}
+            style={{ minHeight: 56 }}
           />
         </FieldBlock>
       </Disclosure>

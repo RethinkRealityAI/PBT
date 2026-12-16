@@ -15,6 +15,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { renderEmail } from '../../../src/shared/email/render';
 import { DEFAULT_BRAND, type EmailBrand, type EmailTemplate } from '../../../src/shared/email/types';
 import { DEFAULT_TEMPLATES } from '../../../src/shared/email/defaults';
+import { getDefaultTemplateFr } from '../../../src/shared/email/defaultsFr';
+import { localizeDuration, toEmailLocale, type EmailLocale } from '../../../src/shared/email/locale';
 import { decryptSecret } from './secretbox';
 
 export interface EmailSettings {
@@ -110,6 +112,17 @@ export async function loadEmailSettings(sb: SupabaseClient): Promise<SettingsSou
   };
 }
 
+/** The language a user picked in the app (profiles.locale), English if unknown. */
+export async function profileLocale(sb: SupabaseClient, userId: string | null | undefined): Promise<EmailLocale> {
+  if (!userId) return 'en';
+  try {
+    const { data } = await sb.from('profiles').select('locale').eq('user_id', userId).maybeSingle();
+    return toEmailLocale((data as { locale?: unknown } | null)?.locale);
+  } catch {
+    return 'en';
+  }
+}
+
 export function isConfigured(s: EmailSettings): boolean {
   if (!s.fromEmail) return false;
   return s.provider === 'resend' ? Boolean(s.resendApiKey) : Boolean(s.smtpHost);
@@ -125,11 +138,21 @@ export function configurationProblem(s: EmailSettings): string | null {
 
 // ── Template resolution ────────────────────────────────────────────────
 
-/** DB template if present and enabled, otherwise the shipped default. */
+/**
+ * DB template if present and enabled, otherwise the shipped default.
+ *
+ * French: the admin Email screen edits the English copy only, so a French
+ * recipient gets the shipped French wording of the template, with the DB
+ * row's on/off switch and name still honoured. A custom raw-HTML override is
+ * English, so French mail renders the French blocks instead. A template with
+ * no French version (one added straight into the DB) goes out in English, and
+ * `locale` in the result says which language was actually used.
+ */
 export async function resolveTemplate(
   sb: SupabaseClient,
   key: string,
-): Promise<{ template: EmailTemplate; enabled: boolean } | null> {
+  locale: EmailLocale = 'en',
+): Promise<{ template: EmailTemplate; enabled: boolean; locale: EmailLocale } | null> {
   const fallback = DEFAULT_TEMPLATES.find((t) => t.key === key);
   let row: Record<string, unknown> | null = null;
   try {
@@ -139,18 +162,33 @@ export async function resolveTemplate(
     row = null;
   }
   if (!row && !fallback) return null;
-  if (!row) return { template: fallback as EmailTemplate, enabled: fallback?.enabled !== false };
 
+  const english: { template: EmailTemplate; enabled: boolean } = row
+    ? {
+        enabled: row.enabled !== false,
+        template: {
+          key,
+          name: String(row.name ?? fallback?.name ?? key),
+          description: String(row.description ?? fallback?.description ?? ''),
+          subject: String(row.subject ?? fallback?.subject ?? ''),
+          preheader: String(row.preheader ?? fallback?.preheader ?? ''),
+          blocks: Array.isArray(row.blocks) ? (row.blocks as EmailTemplate['blocks']) : (fallback?.blocks ?? []),
+          htmlOverride: (row.html_override as string | null) ?? null,
+        },
+      }
+    : { template: fallback as EmailTemplate, enabled: fallback?.enabled !== false };
+
+  const french = locale === 'fr' ? getDefaultTemplateFr(key) : undefined;
+  if (!french) return { ...english, locale: 'en' };
   return {
-    enabled: row.enabled !== false,
+    enabled: english.enabled,
+    locale: 'fr',
     template: {
-      key,
-      name: String(row.name ?? fallback?.name ?? key),
-      description: String(row.description ?? fallback?.description ?? ''),
-      subject: String(row.subject ?? fallback?.subject ?? ''),
-      preheader: String(row.preheader ?? fallback?.preheader ?? ''),
-      blocks: Array.isArray(row.blocks) ? (row.blocks as EmailTemplate['blocks']) : (fallback?.blocks ?? []),
-      htmlOverride: (row.html_override as string | null) ?? null,
+      ...english.template,
+      subject: french.subject,
+      preheader: french.preheader,
+      blocks: french.blocks,
+      htmlOverride: null,
     },
   };
 }
@@ -172,6 +210,8 @@ interface SendArgs {
   /** Extra context stored on the log row (invite id, actor, …). */
   meta?: Record<string, unknown>;
   settings?: SettingsSource;
+  /** Recipient's language. Default English. */
+  locale?: EmailLocale;
 }
 
 /**
@@ -184,20 +224,23 @@ export async function sendTemplateEmail(args: SendArgs): Promise<SendResult> {
   const { sb, templateKey, to } = args;
   const settings = args.settings ?? (await loadEmailSettings(sb));
 
-  const resolved = await resolveTemplate(sb, templateKey);
+  const resolved = await resolveTemplate(sb, templateKey, args.locale ?? 'en');
   if (!resolved) return logAndReturn(sb, templateKey, to, '', settings.provider, 'failed', 'Unknown template', args.meta);
   if (!resolved.enabled) {
     return logAndReturn(sb, templateKey, to, '', settings.provider, 'skipped', 'Template disabled', args.meta);
   }
 
   const problem = configurationProblem(settings);
+  const lang = resolved.locale;
   const rendered = renderEmail({
     template: resolved.template,
-    vars: args.vars,
+    vars: localizeVars(args.vars, lang),
     brand: settings.brand,
+    locale: lang,
   });
+  const meta = { ...(args.meta ?? {}), locale: lang };
   if (problem) {
-    return logAndReturn(sb, templateKey, to, rendered.subject, settings.provider, 'skipped', problem, args.meta);
+    return logAndReturn(sb, templateKey, to, rendered.subject, settings.provider, 'skipped', problem, meta);
   }
 
   try {
@@ -206,12 +249,21 @@ export async function sendTemplateEmail(args: SendArgs): Promise<SendResult> {
     } else {
       await sendViaSmtp(settings, to, rendered.subject, rendered.html, rendered.text);
     }
-    return logAndReturn(sb, templateKey, to, rendered.subject, settings.provider, 'sent', null, args.meta);
+    return logAndReturn(sb, templateKey, to, rendered.subject, settings.provider, 'sent', null, meta);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Send failed';
     console.error('[email] send failed', templateKey, message);
-    return logAndReturn(sb, templateKey, to, rendered.subject, settings.provider, 'failed', message, args.meta);
+    return logAndReturn(sb, templateKey, to, rendered.subject, settings.provider, 'failed', message, meta);
   }
+}
+
+/** Link lifetimes arrive as English phrases ("1 hour"); match the email's language. */
+function localizeVars(
+  vars: Record<string, string> | undefined,
+  locale: EmailLocale,
+): Record<string, string> | undefined {
+  if (!vars || locale === 'en' || !vars.expiresIn) return vars;
+  return { ...vars, expiresIn: localizeDuration(vars.expiresIn, locale) };
 }
 
 function fromHeader(s: EmailSettings): string {

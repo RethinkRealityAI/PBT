@@ -15,6 +15,8 @@ import { Field, btnPrimary, btnSecondary, inputStyle } from './FlagsScreen';
 import { Callout, ErrorNote } from './TeamScreen';
 import { writeTemplate, type EmailTemplateRow } from '../data/email';
 import { renderEmail } from '../../../src/shared/email/render';
+import { getDefaultTemplateFr } from '../../../src/shared/email/defaultsFr';
+import { localizeDuration, type EmailLocale } from '../../../src/shared/email/locale';
 import type { EmailBlock, EmailBrand } from '../../../src/shared/email/types';
 
 type Device = 'desktop' | 'mobile';
@@ -80,6 +82,11 @@ export function EmailTemplateEditor({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [testTo, setTestTo] = useState('');
+  const [lang, setLang] = useState<EmailLocale>('en');
+  // French recipients get the built-in French wording (this editor changes
+  // the English copy only). Templates with no French version stay English.
+  const french = getDefaultTemplateFr(template.key);
+  const showFrench = lang === 'fr' && Boolean(french);
 
   // Switching templates in the sidebar re-seeds the editor state.
   useEffect(() => {
@@ -93,13 +100,30 @@ export function EmailTemplateEditor({
     setNotice(null);
   }, [template]);
 
-  const vars = useMemo(
-    () => Object.fromEntries(template.variables.map((v) => [v.key, v.sample])),
-    [template.variables],
-  );
+  const vars = useMemo(() => {
+    const base: Record<string, string> = Object.fromEntries(template.variables.map((v) => [v.key, v.sample]));
+    if (showFrench && base.expiresIn) base.expiresIn = localizeDuration(base.expiresIn, 'fr');
+    return base;
+  }, [template.variables, showFrench]);
 
   const rendered = useMemo(() => {
     try {
+      if (showFrench && french) {
+        return renderEmail({
+          template: {
+            key: template.key,
+            name: template.name,
+            description: template.description,
+            subject: french.subject,
+            preheader: french.preheader,
+            blocks: french.blocks,
+            htmlOverride: null,
+          },
+          vars,
+          brand,
+          locale: 'fr',
+        });
+      }
       return renderEmail({
         template: {
           key: template.key,
@@ -120,7 +144,7 @@ export function EmailTemplateEditor({
         text: '',
       };
     }
-  }, [template.key, template.name, template.description, subject, preheader, blocks, rawMode, htmlOverride, vars, brand]);
+  }, [template.key, template.name, template.description, subject, preheader, blocks, rawMode, htmlOverride, vars, brand, showFrench, french]);
 
   const previewHtml =
     theme === 'dark' ? rendered.html.replace('</head>', `${DARK_FORCE}</head>`) : rendered.html;
@@ -179,12 +203,17 @@ export function EmailTemplateEditor({
     run(
       'test',
       async () => {
-        const res = await writeTemplate({ op: 'test', key: template.key, to: testTo.trim() });
+        const res = await writeTemplate({
+          op: 'test',
+          key: template.key,
+          to: testTo.trim(),
+          locale: showFrench ? 'fr' : 'en',
+        });
         if (res.status && res.status !== 'sent') {
           throw new Error(res.error ?? `Delivery ${res.status}`);
         }
       },
-      `Test sent to ${testTo.trim()}.`,
+      `${showFrench ? 'French test' : 'Test'} sent to ${testTo.trim()}.`,
     );
 
   return (
@@ -372,7 +401,25 @@ export function EmailTemplateEditor({
             <PillButton active={theme === 'dark'} onClick={() => setTheme('dark')} size="sm">
               Dark
             </PillButton>
+            {french && (
+              <>
+                <div style={{ width: 1, height: 18, background: 'rgba(60,20,15,0.1)', margin: '0 4px' }} />
+                <PillButton active={lang === 'en'} onClick={() => setLang('en')} size="sm">
+                  English
+                </PillButton>
+                <PillButton active={lang === 'fr'} onClick={() => setLang('fr')} size="sm">
+                  Français
+                </PillButton>
+              </>
+            )}
           </div>
+
+          {showFrench && (
+            <div style={{ fontSize: 11.5, color: COLOR.inkMute, marginBottom: 10, lineHeight: 1.5 }}>
+              People using the app in French get this built-in French version. Your edits on the left
+              change the English email only.
+            </div>
+          )}
 
           <div
             style={{
@@ -384,7 +431,9 @@ export function EmailTemplateEditor({
           >
             <div style={{ fontSize: 13, fontWeight: 700, color: COLOR.ink }}>{rendered.subject}</div>
             <div style={{ fontSize: 11.5, color: COLOR.inkMute, marginTop: 2 }}>
-              {preheader ? renderPreheader(preheader, vars) : 'No preview line'}
+              {(showFrench ? french?.preheader : preheader)
+                ? renderPreheader((showFrench ? french?.preheader : preheader) ?? '', vars)
+                : 'No preview line'}
             </div>
           </div>
 

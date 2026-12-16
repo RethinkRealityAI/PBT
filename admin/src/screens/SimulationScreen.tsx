@@ -55,6 +55,7 @@ import { useToast } from '../primitives/Toast';
 import { ContextBar, ScreenShell } from '../primitives/Shell';
 import { QueryBoundary } from '../primitives/QueryBoundary';
 import { postJson } from '../lib/api';
+import { useFrenchDraft } from '../scenario-studio/useFrenchDraft';
 import { COLOR } from '../lib/tokens';
 import { fmtAgo } from '../lib/format';
 import { Field, inputStyle, textareaStyle, btnPrimary, btnSecondary } from './FlagsScreen';
@@ -72,6 +73,10 @@ interface DraftDimension {
    */
   weightPct: number;
   excellentExample: string;
+  /** Team French for trainees using the app in French. '' = not written. */
+  labelFr: string;
+  descriptionFr: string;
+  excellentExampleFr: string;
   needsWorkExample: string;
 }
 interface DraftDriver {
@@ -142,6 +147,9 @@ function buildDraft(saved: Record<string, unknown>): Draft {
       weightPct: toPct(typeof o?.weight === 'number' ? o.weight : d.weight),
       excellentExample: o?.excellentExample ?? d.excellentExample,
       needsWorkExample: o?.needsWorkExample ?? d.needsWorkExample,
+      labelFr: o?.labelFr ?? '',
+      descriptionFr: o?.descriptionFr ?? '',
+      excellentExampleFr: o?.excellentExampleFr ?? '',
     };
   });
 
@@ -267,6 +275,9 @@ function buildMinimalConfig(draft: Draft): MinimalConfig {
     if (d.weightPct !== toPct(base.weight)) { o.weight = d.weightPct / 100; changed = true; }
     if (d.excellentExample !== base.excellentExample) { o.excellentExample = d.excellentExample; changed = true; }
     if (d.needsWorkExample !== base.needsWorkExample) { o.needsWorkExample = d.needsWorkExample; changed = true; }
+    if (d.labelFr.trim()) { o.labelFr = d.labelFr.trim(); changed = true; }
+    if (d.descriptionFr.trim()) { o.descriptionFr = d.descriptionFr.trim(); changed = true; }
+    if (d.excellentExampleFr.trim()) { o.excellentExampleFr = d.excellentExampleFr.trim(); changed = true; }
     if (changed) dimOverrides.push(o);
   }
   const scoring: NonNullable<SimulationConfig['scoring']> = {};
@@ -1109,6 +1120,109 @@ export function SimulationScreen() {
 const LOCALE_NOTE =
   'Wording you change here is shown to every trainee exactly as you type it, in all languages. Anything you leave alone stays translated (English + French).';
 
+/**
+ * French for what trainees read about one dimension. Blank boxes use the
+ * built-in French while the English is the default; once the English is
+ * edited, French trainees see that English unless French is written here.
+ */
+function DimensionFrench({
+  dim,
+  onPatch,
+}: {
+  dim: DraftDimension;
+  onPatch: (p: Partial<DraftDimension>) => void;
+}) {
+  const french = useFrenchDraft();
+  const base = defaultSimulationConfig().scoring.dimensions.find((d) => d.key === dim.key);
+  const edited = {
+    label: Boolean(base && dim.label !== base.label),
+    description: Boolean(base && dim.description !== base.description),
+    excellentExample: Boolean(base && dim.excellentExample !== base.excellentExample),
+  };
+  const missing =
+    (edited.label && !dim.labelFr.trim()) ||
+    (edited.description && !dim.descriptionFr.trim()) ||
+    (edited.excellentExample && !dim.excellentExampleFr.trim());
+  const placeholder = (isEdited: boolean) =>
+    isEdited ? 'Not written yet: French trainees see your English' : 'Blank uses the built-in French';
+
+  return (
+    <details open={missing} style={{ borderTop: '0.5px solid rgba(60,20,15,0.08)', paddingTop: 10 }}>
+      <summary style={{ fontSize: 12.5, fontWeight: 700, color: COLOR.ink, cursor: 'pointer' }}>
+        French version{missing ? ' · needs French' : ''}
+      </summary>
+      <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+        <div>
+          <button
+            type="button"
+            style={{ ...btnSecondary, opacity: french.busy ? 0.6 : 1 }}
+            disabled={french.busy}
+            onClick={() =>
+              void french.translate({
+                kind: 'dimension',
+                fields: {
+                  label: dim.label,
+                  description: dim.description,
+                  excellentExample: dim.excellentExample,
+                },
+                saveLabel: 'Save',
+                apply: (fr) => {
+                  const patch: Partial<DraftDimension> = {};
+                  if (typeof fr.label === 'string') patch.labelFr = fr.label;
+                  if (typeof fr.description === 'string') patch.descriptionFr = fr.description;
+                  if (typeof fr.excellentExample === 'string') patch.excellentExampleFr = fr.excellentExample;
+                  onPatch(patch);
+                  return Object.keys(patch).length;
+                },
+              })
+            }
+          >
+            {french.busy ? 'Translating…' : 'Translate to French'}
+          </button>
+          {french.note && (
+            <div
+              style={{
+                fontSize: 11.5,
+                marginTop: 6,
+                lineHeight: 1.5,
+                color: french.note.tone === 'error' ? COLOR.danger : COLOR.inkMute,
+              }}
+            >
+              {french.note.text}
+            </div>
+          )}
+        </div>
+        <Field label="Name shown to trainees (French)">
+          <input
+            value={dim.labelFr}
+            placeholder={placeholder(edited.label)}
+            onChange={(e) => onPatch({ labelFr: e.target.value })}
+            style={inputStyle}
+          />
+        </Field>
+        <Field label="Description (French)">
+          <textarea
+            value={dim.descriptionFr}
+            rows={2}
+            placeholder={placeholder(edited.description)}
+            onChange={(e) => onPatch({ descriptionFr: e.target.value })}
+            style={textareaStyle}
+          />
+        </Field>
+        <Field label="What a great answer sounds like (French)">
+          <textarea
+            value={dim.excellentExampleFr}
+            rows={3}
+            placeholder={placeholder(edited.excellentExample)}
+            onChange={(e) => onPatch({ excellentExampleFr: e.target.value })}
+            style={textareaStyle}
+          />
+        </Field>
+      </div>
+    </details>
+  );
+}
+
 function ScoringTab({
   draft,
   onPatch,
@@ -1181,7 +1295,11 @@ function ScoringTab({
         </div>
       </Glass>
 
-      <div style={{ fontSize: 11.5, color: COLOR.inkMute, lineHeight: 1.5 }}>{LOCALE_NOTE}</div>
+      <div style={{ fontSize: 11.5, color: COLOR.inkMute, lineHeight: 1.5 }}>
+        Wording you leave as it is stays translated (English + French). If you change a name,
+        description or great-answer example, write its French under “French version” too, or
+        trainees using French will see your English.
+      </div>
 
       {draft.dims.map((dim, idx) => (
         <Collapsible
@@ -1255,6 +1373,7 @@ function ScoringTab({
                 <textarea value={dim.needsWorkExample} rows={3} onChange={(e) => patchDim(idx, { needsWorkExample: e.target.value })} style={proseArea} />
               </FieldWithInfo>
             </div>
+            <DimensionFrench dim={dim} onPatch={(p) => patchDim(idx, p)} />
           </div>
         </Collapsible>
       ))}

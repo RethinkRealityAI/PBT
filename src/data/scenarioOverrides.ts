@@ -157,6 +157,24 @@ function asSpecies(v: string | null | undefined): ScenarioSpecies | null {
  * undefined (not []) when there is nothing usable, so callers can treat
  * "no explicit attachment" as a single falsy check.
  */
+/**
+ * The scenario's French display text from its override row, or undefined
+ * when the team wrote none (or the columns aren't there yet).
+ */
+export function overrideTextL10n(
+  override: Pick<ScenarioOverride, 'context_fr' | 'opening_line_fr'> | null | undefined,
+): Scenario['l10n'] | undefined {
+  const context = typeof override?.context_fr === 'string' ? override.context_fr.trim() : '';
+  const openingLine = typeof override?.opening_line_fr === 'string' ? override.opening_line_fr.trim() : '';
+  if (!context && !openingLine) return undefined;
+  return {
+    fr: {
+      ...(context ? { context } : {}),
+      ...(openingLine ? { openingLine } : {}),
+    },
+  };
+}
+
 function asKnowledgeSlugs(v: unknown): string[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const slugs = v.filter((s): s is string => typeof s === 'string' && s.trim() !== '');
@@ -200,8 +218,14 @@ export function applyScenarioOverride(
     pushbackNotes: override.pushback_notes?.trim() || base.pushbackNotes,
     focusArea: override.focus_area?.trim() || base.focusArea,
     knowledgeSlugs: asKnowledgeSlugs(override.knowledge_slugs) ?? base.knowledgeSlugs,
+    ...withL10n(overrideTextL10n(override) ?? base.l10n),
     _overrideId: scenarioId ?? base._overrideId,
   };
+}
+
+/** `{ l10n }` only when there is some, so untranslated scenarios keep their exact shape. */
+function withL10n(l10n: Scenario['l10n'] | undefined): Pick<Scenario, 'l10n'> {
+  return l10n ? { l10n } : {};
 }
 
 /**
@@ -241,6 +265,7 @@ export function adminOverrideToScenario(
     weightKg: asWeightKg(override.weight_kg) ?? undefined,
     focusArea: override.focus_area?.trim() || undefined,
     knowledgeSlugs: asKnowledgeSlugs(override.knowledge_slugs),
+    ...withL10n(overrideTextL10n(override)),
     _overrideId: override.scenario_id,
   };
 }

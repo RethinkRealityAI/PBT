@@ -229,6 +229,28 @@ describe('species-aware life stage labels', () => {
     expect(overlay.kittenLifeStage.endsWith('(<1)')).toBe(true);
   });
 
+  it('a Studio scenario shows the French its team wrote, in French only', () => {
+    const studio: Scenario = {
+      ...SEED_SCENARIOS[0],
+      context: 'Mochi, 6, keeps bringing up hairballs.',
+      openingLine: 'Honestly, all cats get hairballs.',
+      _overrideId: 'admin:1',
+      l10n: { fr: { context: 'Mochi, 6 ans, a souvent des boules de poils.', openingLine: 'Franchement, tous les chats en ont.' } },
+    };
+    const fr = localizedScenario(studio, 'fr');
+    expect(fr.context).toBe('Mochi, 6 ans, a souvent des boules de poils.');
+    expect(fr.openingLine).toBe('Franchement, tous les chats en ont.');
+    expect(getLocalizedOpeningLine(studio, 'fr')).toBe('Franchement, tous les chats en ont.');
+    expect(localizedScenario(studio, 'en')).toBe(studio);
+    // Only part translated: the rest stays English (as before).
+    const partial = localizedScenario({ ...studio, l10n: { fr: { openingLine: 'Bonjour.' } } }, 'fr');
+    expect(partial.context).toBe('Mochi, 6, keeps bringing up hairballs.');
+    expect(partial.openingLine).toBe('Bonjour.');
+    // The team's French also wins over the shipped overlay of an edited seed.
+    const seed = { ...SEED_SCENARIOS[0], l10n: { fr: { context: 'Le texte de l’équipe.' } } };
+    expect(localizedScenario(seed, 'fr').context).toBe('Le texte de l’équipe.');
+  });
+
   it('localizedScenario keeps the species on the display copy', () => {
     const cat: Scenario = { ...SEED_SCENARIOS[0], species: 'cat' };
     expect(localizedScenario(cat, 'fr').species).toBe('cat');

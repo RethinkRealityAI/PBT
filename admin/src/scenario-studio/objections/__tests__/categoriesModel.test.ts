@@ -165,11 +165,17 @@ describe('the category editor form', () => {
       name: 'Probiotics',
       nameFr: 'Probiotiques',
       description: 'Owners who doubt a daily probiotic.',
+      descriptionFr: null,
       focusArea: 'gi',
       knowledgeSlugs: ['study:a'],
       sortOrder: 40,
       icon: null,
     });
+    // The French description round-trips; blank = cleared (null).
+    expect(
+      categoryFormToWrite(formFromCategory({ ...PROBIOTICS, builtIn: false, descriptionFr: 'Les probiotiques au quotidien.' }))
+        .descriptionFr,
+    ).toBe('Les probiotiques au quotidien.');
     expect(categoryFormToWrite(formFromCategory({ ...PROBIOTICS, builtIn: false, icon: 'sprout' })).icon).toBe(
       'sprout',
     );

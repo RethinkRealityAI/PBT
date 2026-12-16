@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { libraryCardPetLine, libraryCardTitles } from '../libraryCardText';
+import { libraryCardPetLine, libraryCardTitles, localizedCardTitleOverride } from '../libraryCardText';
 import { LibraryScenarioCardBody } from '../LibraryScenarioCardBody';
 
 describe('libraryCardTitles', () => {
@@ -66,5 +66,18 @@ describe('LibraryScenarioCardBody', () => {
     const withArrow = arrows();
     rerender(<LibraryScenarioCardBody {...props} showArrow={false} />);
     expect(arrows()).toBe(withArrow - 1);
+  });
+});
+
+describe('localizedCardTitleOverride', () => {
+  const override = { card_title_override: 'Hairballs are normal', card_title_fr: 'Les boules de poils, c’est normal' };
+  it('shows the team’s French title to a French trainee, English otherwise', () => {
+    expect(localizedCardTitleOverride(override, 'fr')).toBe('Les boules de poils, c’est normal');
+    expect(localizedCardTitleOverride(override, 'en')).toBe('Hairballs are normal');
+  });
+  it('falls back to the English title, then to none', () => {
+    expect(localizedCardTitleOverride({ ...override, card_title_fr: '  ' }, 'fr')).toBe('Hairballs are normal');
+    expect(localizedCardTitleOverride({ card_title_override: null }, 'fr')).toBeNull();
+    expect(localizedCardTitleOverride(null, 'fr')).toBeNull();
   });
 });

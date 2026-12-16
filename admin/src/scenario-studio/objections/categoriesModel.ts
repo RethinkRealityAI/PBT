@@ -226,6 +226,8 @@ export interface CategoryForm {
   name: string;
   nameFr: string;
   description: string;
+  /** Canadian-French description ('' = the English is shown). */
+  descriptionFr: string;
   focusArea: string | null;
   knowledgeSlugs: string[];
   sortOrder: number | null;
@@ -243,6 +245,7 @@ export function emptyCategoryForm(): CategoryForm {
     name: '',
     nameFr: '',
     description: '',
+    descriptionFr: '',
     focusArea: null,
     knowledgeSlugs: [],
     sortOrder: null,
@@ -257,6 +260,7 @@ export function formFromCategory(c: ObjectionCategory): CategoryForm {
     name: c.name,
     nameFr: c.nameFr ?? '',
     description: c.description,
+    descriptionFr: c.descriptionFr ?? '',
     focusArea: c.focusArea,
     knowledgeSlugs: [...c.knowledgeSlugs],
     sortOrder: c.sortOrder,
@@ -271,6 +275,7 @@ export function categoryFormToWrite(form: CategoryForm): Record<string, unknown>
     name: form.name.trim(),
     nameFr: form.nameFr.trim() || null,
     description: form.description.trim(),
+    descriptionFr: form.descriptionFr.trim() || null,
     focusArea: form.focusArea,
     knowledgeSlugs: [...form.knowledgeSlugs],
     sortOrder: form.sortOrder,
@@ -280,7 +285,7 @@ export function categoryFormToWrite(form: CategoryForm): Record<string, unknown>
   };
 }
 
-export type CategoryFormField = 'name' | 'nameFr' | 'description' | 'knowledge';
+export type CategoryFormField = 'name' | 'nameFr' | 'description' | 'descriptionFr' | 'knowledge';
 
 /**
  * Everything wrong with the form, per field, in words — checked before the
@@ -301,6 +306,9 @@ export function categoryFormErrors(
     out.name = `There’s already a category called “${name}”.`;
   }
   if (form.nameFr.trim().length > L.nameMax) out.nameFr = `Keep the French name under ${L.nameMax} characters.`;
+  if (form.descriptionFr.trim().length > L.descriptionMax) {
+    out.descriptionFr = `Keep the French description under ${L.descriptionMax} characters.`;
+  }
   const description = form.description.trim();
   if (description.length > L.descriptionMax) {
     out.description = `Keep the description under ${L.descriptionMax} characters (now ${description.length}).`;

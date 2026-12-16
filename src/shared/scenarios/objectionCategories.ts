@@ -52,6 +52,11 @@ export interface ObjectionCategory {
   nameFr: string | null;
   /** One plain sentence: what this subject area covers. */
   description: string;
+  /**
+   * Optional Canadian-French description; English is shown when absent.
+   * Absent on a row read before migration 20261216000000_french_team_content.sql.
+   */
+  descriptionFr?: string | null;
   /** Knowledge topic (src/shared/knowledge/focusAreas.ts) — a soft filter. */
   focusArea: string | null;
   /** Documents (knowledge_documents.slug) this category's scenarios read. */
@@ -78,6 +83,8 @@ export interface ObjectionCategoryRow {
   sort_order: number | null;
   /** Migration 20261107000100_category_icons.sql; absent before it runs. */
   icon?: string | null;
+  /** Migration 20261216000000_french_team_content.sql; absent before it runs. */
+  description_fr?: string | null;
   created_by?: string | null;
   updated_by?: string | null;
   created_at?: string | null;
@@ -239,11 +246,13 @@ export function rowToCategory(raw: unknown): ObjectionCategory | null {
   // Only a team category's valid icon is carried (a built-in's is fixed);
   // the key is left out otherwise so an unset icon adds nothing.
   const icon = !isBuiltInCategoryId(r.id) && isCategoryIconKey(r.icon) ? r.icon : null;
+  const descriptionFr = cleanOptional(r.description_fr ?? r.descriptionFr, CATEGORY_LIMITS.descriptionMax);
   return {
     id: r.id,
     name,
     nameFr: cleanOptional(r.name_fr ?? r.nameFr, CATEGORY_LIMITS.nameMax),
     description: cleanText(r.description, CATEGORY_LIMITS.descriptionMax),
+    ...(descriptionFr ? { descriptionFr } : {}),
     focusArea: isFocusAreaKey(focus) ? focus : null,
     knowledgeSlugs: cleanKnowledgeSlugs(r.knowledge_slugs ?? r.knowledgeSlugs),
     sortOrder: cleanSortOrder(r.sort_order ?? r.sortOrder),
@@ -284,6 +293,15 @@ export function validateCategoryInput(raw: unknown): CategoryValidation {
   if (typeof r.description === 'string' && r.description.trim().length > CATEGORY_LIMITS.descriptionMax) {
     return { ok: false, error: `The description is too long (max ${CATEGORY_LIMITS.descriptionMax} characters).` };
   }
+  if (r.descriptionFr != null && typeof r.descriptionFr !== 'string') {
+    return { ok: false, error: 'descriptionFr must be text' };
+  }
+  if (typeof r.descriptionFr === 'string' && r.descriptionFr.trim().length > CATEGORY_LIMITS.descriptionMax) {
+    return {
+      ok: false,
+      error: `The French description is too long (max ${CATEGORY_LIMITS.descriptionMax} characters).`,
+    };
+  }
   const focus = r.focusArea ?? null;
   if (focus !== null && !isFocusAreaKey(focus)) {
     return { ok: false, error: `Unknown knowledge topic "${String(focus)}".` };
@@ -320,6 +338,10 @@ export function validateCategoryInput(raw: unknown): CategoryValidation {
       name: cleanText(r.name, CATEGORY_LIMITS.nameMax),
       nameFr: cleanOptional(r.nameFr, CATEGORY_LIMITS.nameMax),
       description: cleanText(r.description, CATEGORY_LIMITS.descriptionMax),
+      // Like `icon`: left out = keep the stored one, null/'' = clear it.
+      ...(r.descriptionFr !== undefined
+        ? { descriptionFr: cleanOptional(r.descriptionFr, CATEGORY_LIMITS.descriptionMax) }
+        : {}),
       focusArea: focus as string | null,
       knowledgeSlugs: cleanKnowledgeSlugs(r.knowledgeSlugs),
       sortOrder: cleanSortOrder(r.sortOrder),
@@ -333,7 +355,15 @@ export function categoryToRow(
   c: Omit<ObjectionCategory, 'updatedAt' | 'builtIn'>,
 ): Pick<
   ObjectionCategoryRow,
-  'id' | 'name' | 'name_fr' | 'description' | 'focus_area' | 'knowledge_slugs' | 'sort_order' | 'icon'
+  | 'id'
+  | 'name'
+  | 'name_fr'
+  | 'description'
+  | 'description_fr'
+  | 'focus_area'
+  | 'knowledge_slugs'
+  | 'sort_order'
+  | 'icon'
 > {
   return {
     id: c.id,
@@ -345,6 +375,7 @@ export function categoryToRow(
     sort_order: c.sortOrder,
     // Only when the write names it (see validateCategoryInput).
     ...(c.icon !== undefined && !isBuiltInCategoryId(c.id) ? { icon: c.icon ?? null } : {}),
+    ...(c.descriptionFr !== undefined ? { description_fr: c.descriptionFr ?? null } : {}),
   };
 }
 

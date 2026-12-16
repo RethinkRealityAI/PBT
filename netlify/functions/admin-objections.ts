@@ -964,7 +964,7 @@ async function upsertCategory(ctx: AdminCtx, body: Record<string, unknown>): Pro
     return jsonResponse({
       category: toAdminCategory(ins.data, usage),
       _dropped: dropped,
-      ...iconNotice(ins.iconDropped, columns),
+      ...iconNotice(ins, columns),
     });
   }
 
@@ -991,7 +991,7 @@ async function upsertCategory(ctx: AdminCtx, body: Record<string, unknown>): Pro
   return jsonResponse({
     category: toAdminCategory(upd.data, usage),
     _dropped: dropped,
-    ...iconNotice(upd.iconDropped, columns),
+    ...iconNotice(upd, columns),
   });
 }
 
@@ -1000,10 +1000,23 @@ async function upsertCategory(ctx: AdminCtx, body: Record<string, unknown>): Pro
  * database can't store it yet (migration 20261107000100 pending): the
  * category is saved without it and the Studio says so.
  */
-function iconNotice(dropped: boolean | undefined, columns: Record<string, unknown>): { _notice?: string } {
-  const wanted = 'icon' in columns && columns.icon != null;
-  return wanted && (dropped || withoutIconColumn(columns) !== columns) ? { _notice: ICON_COLUMN_MISSING } : {};
+function iconNotice(
+  result: { iconDropped?: boolean; descriptionFrDropped?: boolean },
+  columns: Record<string, unknown>,
+): { _notice?: string } {
+  const stripped = withoutIconColumn(columns);
+  const iconWanted = 'icon' in columns && columns.icon != null;
+  if (iconWanted && (result.iconDropped || !('icon' in stripped))) return { _notice: ICON_COLUMN_MISSING };
+  // The French description, likewise (migration 20261216000000 pending).
+  const frWanted = typeof columns.description_fr === 'string' && columns.description_fr.trim() !== '';
+  if (frWanted && (result.descriptionFrDropped || !('description_fr' in stripped))) {
+    return { _notice: FRENCH_COLUMNS_MISSING };
+  }
+  return {};
 }
+
+/** The notice a save answers with when the French description could not be stored yet. */
+export const FRENCH_COLUMNS_MISSING = 'french_columns_missing';
 
 async function readOneCategory(ctx: AdminCtx, id: string): Promise<{ row: StoredCategoryRow | null } | Response> {
   const cur = await withCategoryIconFallback(() =>

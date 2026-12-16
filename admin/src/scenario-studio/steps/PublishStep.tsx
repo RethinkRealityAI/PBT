@@ -27,6 +27,7 @@ import {
 } from '../ui';
 import { CardPreview, libraryCardPreview } from '../CardPreview';
 import { CatSwitchNotice } from '../CatSwitchNotice';
+import { FrenchVersionSection } from './FrenchVersionSection';
 import type { CatSwitchState } from '../api';
 import { STUDIO_STEPS, canPublish, readiness, stepIndex, type ReadinessItem } from '../studioModel';
 import type { StepProps } from '../types';
@@ -171,6 +172,17 @@ export function PublishStep(props: PublishStepProps) {
           </StudioSection>
         </div>
       </div>
+
+      {/* ── French version ── */}
+      {source !== 'user' && (
+        <FrenchVersionSection
+          draft={draft}
+          english={previewDraft}
+          defaultTitle={defaultTitle}
+          patch={patch}
+          canWrite={canWrite}
+        />
+      )}
 
       {/* ── Readiness ── */}
       <StudioSection

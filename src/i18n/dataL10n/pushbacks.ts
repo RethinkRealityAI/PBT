@@ -253,12 +253,15 @@ export function localizedSessionSummary(
  *    when no French was given), never the stale translation of the old name.
  */
 export function localizedObjectionCategory(
-  category: Pick<ObjectionCategory, 'id' | 'name' | 'nameFr' | 'description'>,
+  category: Pick<ObjectionCategory, 'id' | 'name' | 'nameFr' | 'description' | 'descriptionFr'>,
   locale: Locale,
 ): ObjectionCategoryL10n {
+  // The team's own French description (Studio "French version") wins.
+  const teamDescription =
+    locale !== DEFAULT_LOCALE && category.descriptionFr ? category.descriptionFr : null;
   const canonical = BUILT_IN_CATEGORIES.find((c) => c.id === category.id);
   if (!canonical) {
-    return { name: categoryName(category, locale), description: category.description };
+    return { name: categoryName(category, locale), description: teamDescription ?? category.description };
   }
   const l10n = overlayFor(locale)?.objectionCategories[category.id as BuiltInCategoryId];
   const renamed = category.name !== canonical.name;
@@ -269,6 +272,7 @@ export function localizedObjectionCategory(
       : renamed
         ? category.name
         : (l10n?.name ?? canonical.name);
-  const description = redescribed ? category.description : (l10n?.description ?? canonical.description);
+  const description =
+    teamDescription ?? (redescribed ? category.description : (l10n?.description ?? canonical.description));
   return { name, description };
 }

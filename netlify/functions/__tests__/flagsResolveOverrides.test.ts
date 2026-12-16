@@ -8,6 +8,7 @@ import {
   publicSimulationConfig,
   resetCategoriesProbe,
   resetObjectionsProbe,
+  resetFrenchProbe,
   resetSpeciesProbe,
   selectOverrideRows,
 } from '../flags-resolve';
@@ -104,6 +105,7 @@ describe('flags-resolve — what the public snapshot may carry', () => {
 describe('flags-resolve selectOverrideRows', () => {
   beforeEach(() => {
     resetSpeciesProbe();
+    resetFrenchProbe();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
@@ -113,6 +115,32 @@ describe('flags-resolve selectOverrideRows', () => {
     expect(select).toHaveBeenCalledTimes(1);
     expect(rows[0].columns).toContain('species');
     expect(rows[0].columns).toContain('knowledge_slugs');
+  });
+
+  it('selects the French card text when the columns exist', async () => {
+    const select = vi.fn(async (columns: string) => ({ data: [{ columns }], error: null }));
+    const rows = (await selectOverrideRows(select)) as Array<{ columns: string }>;
+    expect(select).toHaveBeenCalledTimes(1);
+    for (const c of ['card_title_fr', 'context_fr', 'opening_line_fr', 'species']) expect(rows[0].columns).toContain(c);
+  });
+
+  it('drops only the French columns when they are missing, remembers it, then re-probes', async () => {
+    const select = vi.fn(async (columns: string) =>
+      columns.includes('context_fr')
+        ? { data: null, error: { code: '42703', message: 'column scenario_overrides.context_fr does not exist' } }
+        : { data: [{ columns }], error: null },
+    );
+    const rows = (await selectOverrideRows(select, 3_000_000)) as Array<{ columns: string }>;
+    expect(select).toHaveBeenCalledTimes(2);
+    expect(rows[0].columns).toContain('species');
+    expect(rows[0].columns).not.toContain('context_fr');
+    select.mockClear();
+    await selectOverrideRows(select, 3_000_000 + 60_000);
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(select.mock.calls[0][0]).not.toContain('context_fr');
+    select.mockClear();
+    await selectOverrideRows(select, 3_000_000 + 11 * 60_000);
+    expect(select.mock.calls[0][0]).toContain('context_fr');
   });
 
   it('drops only species when that column is missing', async () => {

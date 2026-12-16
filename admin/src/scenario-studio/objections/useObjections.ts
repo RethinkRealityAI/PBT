@@ -59,6 +59,8 @@ export interface SavedCategory {
   dropped: string[];
   /** The chosen icon wasn't stored: the database needs 20261107000100_category_icons.sql. */
   iconNotSaved?: boolean;
+  /** The French description wasn't stored: the database needs 20261216000000_french_team_content.sql. */
+  frenchNotSaved?: boolean;
 }
 
 export interface ObjectionsApi extends ObjectionsSnapshot {
@@ -285,6 +287,7 @@ export async function saveCategory(
       category: saved,
       dropped: stringList(res?._dropped),
       ...(res?._notice === 'icon_column_missing' ? { iconNotSaved: true } : {}),
+      ...(res?._notice === 'french_columns_missing' ? { frenchNotSaved: true } : {}),
     };
   } catch (err) {
     if (err instanceof ApiError && err.code === 'stale') void loadObjections(true);

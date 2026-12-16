@@ -16,6 +16,7 @@ import {
   type EmailTemplate,
   type RenderedEmail,
 } from './types';
+import { LAYOUT_COPY, type EmailLocale } from './locale';
 
 // ── Variable interpolation ─────────────────────────────────────────────
 
@@ -204,10 +205,11 @@ function blockToText(block: EmailBlock): string {
 
 // ── Shell ──────────────────────────────────────────────────────────────
 
-function shell(brand: EmailBrand, preheader: string, body: string): string {
+function shell(brand: EmailBrand, preheader: string, body: string, locale: EmailLocale = 'en'): string {
+  const copy = LAYOUT_COPY[locale];
   const year = '{{__year__}}'; // replaced by the caller-provided vars pass
   return `<!doctype html>
-<html lang="en">
+<html lang="${copy.htmlLang}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -270,7 +272,7 @@ function shell(brand: EmailBrand, preheader: string, body: string): string {
       <tr><td style="padding:20px 8px 0;">
         <p class="pbt-muted" style="margin:0 0 6px;font-size:12px;line-height:1.6;color:#886968;">${escapeHtml(brand.footerNote)}</p>
         <p class="pbt-muted" style="margin:0;font-size:12px;line-height:1.6;color:#886968;">
-          ${brand.supportEmail ? `Questions? <a href="mailto:${escapeHtml(brand.supportEmail)}" style="color:#886968;">${escapeHtml(brand.supportEmail)}</a> &nbsp;·&nbsp; ` : ''}&copy; ${year} ${escapeHtml(brand.productName)}
+          ${brand.supportEmail ? `${copy.questions} <a href="mailto:${escapeHtml(brand.supportEmail)}" style="color:#886968;">${escapeHtml(brand.supportEmail)}</a> &nbsp;·&nbsp; ` : ''}&copy; ${year} ${escapeHtml(brand.productName)}
         </p>
       </td></tr>
 
@@ -288,10 +290,18 @@ export interface RenderOptions {
   template: EmailTemplate;
   vars?: Record<string, string>;
   brand?: Partial<EmailBrand>;
+  /** Language of the layout copy (footer, `<html lang>`). Default English. */
+  locale?: EmailLocale;
 }
 
-export function renderEmail({ template, vars = {}, brand }: RenderOptions): RenderedEmail {
-  const b: EmailBrand = { ...DEFAULT_BRAND, ...(brand ?? {}) };
+export function renderEmail({ template, vars = {}, brand, locale = 'en' }: RenderOptions): RenderedEmail {
+  const merged: EmailBrand = { ...DEFAULT_BRAND, ...(brand ?? {}) };
+  // The footer note is admin-editable; only swap it while it is still the
+  // shipped English default, so a custom note is never silently replaced.
+  const b: EmailBrand =
+    locale !== 'en' && merged.footerNote === DEFAULT_BRAND.footerNote
+      ? { ...merged, footerNote: LAYOUT_COPY[locale].defaultFooterNote }
+      : merged;
   const values: Record<string, string> = {
     productName: b.productName,
     siteUrl: b.siteUrl,
@@ -312,13 +322,13 @@ export function renderEmail({ template, vars = {}, brand }: RenderOptions): Rend
   const filled: EmailBlock[] = template.blocks.map((block) => fillBlock(block, fill));
 
   const body = filled.map((block) => renderBlock(block, b)).join('\n');
-  const html = interpolate(shell(b, preheader, body), values);
+  const html = interpolate(shell(b, preheader, body, locale), values);
 
   const text = [
     ...filled.map(blockToText).filter(Boolean),
     '',
     b.footerNote,
-    b.supportEmail ? `Questions? ${b.supportEmail}` : '',
+    b.supportEmail ? `${LAYOUT_COPY[locale].questions} ${b.supportEmail}` : '',
   ]
     .filter(Boolean)
     .join('\n\n');

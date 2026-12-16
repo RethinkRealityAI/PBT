@@ -312,6 +312,7 @@ describe('CategoriesScreen', () => {
         name: 'Dental health',
         nameFr: null,
         description: 'Dental diets and chews.',
+        descriptionFr: null,
         focusArea: 'gi',
         knowledgeSlugs: ['study:gut'],
         sortOrder: null,

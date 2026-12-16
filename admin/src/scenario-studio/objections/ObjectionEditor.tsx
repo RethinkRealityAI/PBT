@@ -30,6 +30,8 @@ import {
 import type { ScenarioSpecies } from '../../../../src/shared/scenarios/species';
 import { AssistButton, Chip, FieldBlock, PetIcon, TextArea, TextInput } from '../ui';
 import { suggestObjectionCoaching } from '../api';
+import { useFrenchDraft } from '../useFrenchDraft';
+import type { TranslateValue } from '../../../../src/shared/ai/frenchTranslation';
 import type { KnowledgeState } from '../types';
 import { BodyPortal, Disclosure, EditorFrame, selectStyle } from './editorParts';
 import { CategoryEditor, NO_KNOWLEDGE } from './CategoryEditor';
@@ -255,6 +257,58 @@ function EditorBody({
     }
   }
 
+  const french = useFrenchDraft();
+
+  /**
+   * The French boxes "Translate to French" would fill: the empty ones whose
+   * English is written — or, when every one already has French, all of them.
+   */
+  function frenchTargets(f: ObjectionForm) {
+    const text: Array<{ key: string; english: TranslateValue; filled: boolean }> = [];
+    if (f.title.trim()) text.push({ key: 'title', english: f.title.trim(), filled: f.titleFr.trim() !== '' });
+    if (f.example.trim()) text.push({ key: 'example', english: f.example.trim(), filled: f.exampleFr.trim() !== '' });
+    for (const k of HINT_COACHING_KEYS) {
+      const lines = coachingLines(f.coaching[k]);
+      if (lines.length) text.push({ key: k, english: lines, filled: coachingLines(f.coachingFr[k]).length > 0 });
+    }
+    const empty = text.filter((t) => !t.filled);
+    return { all: text, targets: empty.length ? empty : text, anyEmpty: empty.length > 0 };
+  }
+  const frenchPlan = frenchTargets(form);
+
+  function translateObjection() {
+    if (!canWrite) return;
+    const { targets } = frenchTargets(formRef.current);
+    const fields: Record<string, TranslateValue> = {};
+    for (const t of targets) fields[t.key] = t.english;
+    void french.translate({
+      kind: 'objection',
+      fields,
+      species: formRef.current.species,
+      saveLabel: objection ? 'Save changes' : 'Add objection',
+      apply: (fr) => {
+        let filled = 0;
+        const next: Partial<ObjectionForm> = {};
+        const coachingFr = { ...formRef.current.coachingFr };
+        for (const t of targets) {
+          const value = fr[t.key];
+          if (t.key === 'title' && typeof value === 'string') {
+            next.titleFr = value;
+            filled += 1;
+          } else if (t.key === 'example' && typeof value === 'string') {
+            next.exampleFr = value;
+            filled += 1;
+          } else if ((HINT_COACHING_KEYS as readonly string[]).includes(t.key) && Array.isArray(value)) {
+            coachingFr[t.key as (typeof HINT_COACHING_KEYS)[number]] = value.join('\n');
+            filled += 1;
+          }
+        }
+        if (filled) setForm((f) => ({ ...f, ...next, coachingFr }));
+        return filled;
+      },
+    });
+  }
+
   async function suggestCoaching() {
     if (!canWrite || suggesting || !canSuggest) return;
     setSuggesting(true);
@@ -468,6 +522,35 @@ function EditorBody({
           open={frenchOpen}
           onToggle={() => setFrenchOpen((v) => !v)}
         >
+          {canWrite && (
+            <div style={{ display: 'grid', gap: 6, justifyItems: 'start' }}>
+              <AssistButton
+                disabled={french.busy || frenchPlan.all.length === 0}
+                aria-busy={french.busy || undefined}
+                onClick={translateObjection}
+              >
+                {french.busy ? 'Translating…' : frenchPlan.anyEmpty || frenchPlan.all.length === 0 ? 'Translate to French' : 'Translate again'}
+              </AssistButton>
+              <div aria-live="polite" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                {frenchPlan.all.length === 0 ? (
+                  <span style={{ color: COLOR.inkMute }}>Write the English name first.</span>
+                ) : french.note ? (
+                  <span
+                    role={french.note.tone === 'error' ? 'alert' : undefined}
+                    style={{ color: french.note.tone === 'error' ? COLOR.danger : COLOR.inkSoft, fontWeight: 600 }}
+                  >
+                    {french.note.text}
+                  </span>
+                ) : frenchPlan.anyEmpty ? (
+                  <span style={{ color: COLOR.inkMute }}>
+                    Fills the empty French boxes from the English — the name, the owner’s line and the hints.
+                  </span>
+                ) : (
+                  <span style={{ color: COLOR.inkMute }}>Every box has French. Translating again replaces it.</span>
+                )}
+              </div>
+            </div>
+          )}
           <FieldBlock
             label="Name in French"
             htmlFor={ids.titleFr}

@@ -120,3 +120,36 @@ describe('fr rubric overlay', () => {
     }
   });
 });
+
+describe('team-written French for scoring dimensions (AI tuning)', () => {
+  it('uses the French an admin wrote, field by field', () => {
+    const [dim] = resolveDimensions({
+      scoring: {
+        dimensions: [
+          {
+            key: DIMENSIONS[0].key,
+            label: 'Owner trust',
+            labelFr: 'Confiance du client',
+            description: 'Did the owner feel heard?',
+          },
+        ],
+      },
+    });
+    const fr = localizedResolvedDimension(dim, 'fr');
+    expect(fr.label).toBe('Confiance du client');
+    // Edited English with no French written: shown as typed.
+    expect(fr.description).toBe('Did the owner feel heard?');
+    // Untouched English: still the built-in French.
+    expect(fr.excellentExample).toBe(frRubric[DIMENSIONS[0].key].excellentExample);
+    // English trainees never see the French.
+    expect(localizedResolvedDimension(dim, 'en').label).toBe('Owner trust');
+  });
+
+  it('ignores blank French', () => {
+    const [dim] = resolveDimensions({
+      scoring: { dimensions: [{ key: DIMENSIONS[0].key, labelFr: '   ' }] },
+    });
+    expect(dim.fr).toBeUndefined();
+    expect(localizedResolvedDimension(dim, 'fr').label).toBe(frRubric[DIMENSIONS[0].key].label);
+  });
+});
