@@ -46,3 +46,4 @@ Return ONE nudge:
 - Be specific to what was actually said, not generic advice.
 - Warm, direct, non-shaming. Address the trainee as "you".
 - Plain text only. No markdown, no bullet points, no surrounding quotes.
+- NEVER add a health disclaimer such as "this is not medical advice", "nothing we discuss here is a diagnosis" or "speak with a healthcare professional". This is a training role-play for veterinary staff: a disclaimer breaks the scene.

@@ -27,6 +27,7 @@ import {
 import { RATE_LIMITS, perMinute } from './_shared/rateLimits';
 import { buildCoachHintSystemPrompt } from '../../src/data/knowledge/promptBuilders';
 import { MODEL_TEXT } from '../../src/shared/ai/models';
+import { stripMedicalDisclaimer } from '../../src/shared/ai/disclaimers';
 import type { HintRequest, HintResponse } from '../../src/shared/ai/contract';
 import { estimateCostUsd, estimateTokens } from '../../src/shared/ai/telemetryHeuristics';
 
@@ -77,7 +78,7 @@ export default async (req: Request): Promise<Response> => {
         contents,
         config: { systemInstruction },
       });
-      const text = (response.text ?? '').trim();
+      const text = stripMedicalDisclaimer((response.text ?? '').trim());
       if (!text) throw new Error('Empty coach response');
       return { response, text };
     });
