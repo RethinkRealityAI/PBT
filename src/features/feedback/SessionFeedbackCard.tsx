@@ -99,7 +99,12 @@ export function SessionFeedbackCard({
   // freshly-submitted card keeps rendering the richer "done" state below.
   const alreadyRated = useMemo(() => isSessionRated(sessionId), [sessionId]);
 
-  const canSubmit = realism > 0 && aiQuality > 0 && comfort > 0 && status !== 'submitting';
+  // Any one rating, or a comment, is worth keeping: the button used to stay
+  // greyed out until all three rows had stars, with nothing saying why, so
+  // trainees who rated one or two (or only wrote a comment) found it dead.
+  // Unrated rows are stored as null, which the admin averages already skip.
+  const hasAnswer = realism > 0 || aiQuality > 0 || comfort > 0 || comment.trim() !== '';
+  const canSubmit = hasAnswer && status !== 'submitting';
 
   // Admin preview: asking the admin to rate their own draft would write a
   // `session_feedback` row against a session that was never really played.
@@ -151,6 +156,12 @@ export function SessionFeedbackCard({
           resize: 'none',
         }}
       />
+
+      {!hasAnswer && status !== 'error' && (
+        <div style={{ marginBottom: 10, fontSize: 12.5, color: 'var(--pbt-text-muted)' }}>
+          {t('feedback.hint')}
+        </div>
+      )}
 
       {status === 'error' && (
         <div

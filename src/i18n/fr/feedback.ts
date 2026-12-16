@@ -8,6 +8,8 @@ export const feedback: Record<keyof typeof enFeedback, string> = {
   'feedback.comfort': 'À quel point vous êtes-vous senti à l’aise',
   'feedback.starAria': '{n} sur 5',
   'feedback.commentPlaceholder': 'Autre chose ? (facultatif)',
+  'feedback.hint':
+    'Touchez les étoiles d’une question ou laissez un commentaire pour l’envoyer.',
   'feedback.submit': 'Envoyer le commentaire',
   'feedback.submitting': 'Envoi…',
   'feedback.error':

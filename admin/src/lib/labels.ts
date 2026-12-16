@@ -79,6 +79,7 @@ export const ACTION_LABELS: Record<string, string> = {
   session_rescore: 'Retried scoring',
   voice_time_up: 'Reached the voice time limit',
   session_feedback: 'Rated a session',
+  session_feedback_failed: 'Couldn’t save a session rating',
   coach_hint_request: 'Asked for a coach hint',
   library_scenario: 'Opened a library scenario',
   select_scenario_open: 'Opened "Select scenario"',

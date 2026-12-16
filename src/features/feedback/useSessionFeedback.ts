@@ -37,7 +37,7 @@ export function markSessionRated(sessionId?: string | null): void {
 export interface SessionFeedbackInput {
   /** training_sessions.id when known (nullable for anonymous runs). */
   sessionId?: string | null;
-  /** 1–5 each. */
+  /** 1–5 each; 0 = not rated (stored as null). */
   realism: number;
   aiQuality: number;
   comfort: number;
@@ -82,9 +82,10 @@ export function useSessionFeedback() {
         session_id: input.sessionId ?? null,
         user_id: user?.id ?? null,
         anon_session_id: getOrCreateSessionId(),
-        realism: input.realism,
-        ai_quality: input.aiQuality,
-        comfort: input.comfort,
+        // 0 = not rated: stored as null (the CHECK is 1–5).
+        realism: input.realism > 0 ? input.realism : null,
+        ai_quality: input.aiQuality > 0 ? input.aiQuality : null,
+        comfort: input.comfort > 0 ? input.comfort : null,
         comment: input.comment?.trim() || null,
         scenario_summary: input.scenarioSummary ?? null,
         pushback_id: input.pushbackId ?? null,
@@ -95,6 +96,19 @@ export function useSessionFeedback() {
       return true;
     } catch (err) {
       console.warn('[useSessionFeedback] submit failed', err);
+      // Say WHY in Analytics (no comment text, no ratings), so a database
+      // problem — a missing table or policy after a project move — shows up
+      // for the team instead of only as "Couldn't save that" on a phone.
+      const e = (err ?? {}) as { code?: unknown; message?: unknown };
+      logEvent({
+        type: 'custom',
+        screen: 'stats',
+        target: 'session_feedback_failed',
+        meta: {
+          code: typeof e.code === 'string' ? e.code.slice(0, 40) : null,
+          message: typeof e.message === 'string' ? e.message.slice(0, 200) : null,
+        },
+      });
       setStatus('error');
       return false;
     }
