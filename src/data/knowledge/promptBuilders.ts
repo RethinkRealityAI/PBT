@@ -9,6 +9,7 @@ import {
   NON_SHAMING_FRAMING,
   PRODUCT_ANCHORS,
 } from './clinicalReference';
+import { NO_DISCLAIMER_RULE } from '../../shared/ai/disclaimers';
 import {
   resolveDimensions,
   resolveDriverKnowledge,
@@ -544,6 +545,7 @@ ${referenceBlock}# RULES
 - Push back harder if staff jumps straight to a product or a pitch without first acknowledging and clarifying — that should keep you firmly resistant.
 - ${evidenceRule}
 - Never say the words "ACT method" or "acknowledge / clarify / transform".
+- ${NO_DISCLAIMER_RULE}
 - ENDING THE SIMULATION (read carefully — ending well is part of being realistic):
   • The simulation MUST end when ANY of these is true:
       (a) You have credibly accepted a recommendation. ${lang.acceptExamples}
@@ -675,6 +677,7 @@ Do NOT include an overall or band — those are computed from your dimension sco
 ${evidenceBlock}${languageBlock}# GUARDRAILS
 - ${NON_SHAMING_FRAMING}
 - Empathy and clarifying come FIRST. Do not reward a strong product pitch that arrived before the client felt heard — that belongs in the lower bands of "transform".
+- ${NO_DISCLAIMER_RULE}
 - A specific, credible next step (a bounded trial, a recheck, a written plan) is what "transform" rewards. Product specifics are only relevant once earned: ${productClaimsLine(species)}
 - Use BCS guidance: ${cat ? CAT_BCS_BLURB : BCS_BLURB}
 - ${adaptToSpecies(MCS_BLURB, species)}
@@ -727,6 +730,7 @@ Return ONE nudge:
 - Be specific to what was actually said, not generic advice.
 - Warm, direct, non-shaming. Address the trainee as "you".
 - Plain text only. No markdown, no bullet points, no surrounding quotes.
+- ${NO_DISCLAIMER_RULE}
 ${languageBlock}`.trim();
 }
 

@@ -29,6 +29,7 @@ import { MODEL_TEXT } from '../../../src/shared/ai/models';
 import type { EndedEarly } from '../../../src/shared/ai/contract';
 import { estimateCostUsd, estimateTokens } from '../../../src/shared/ai/telemetryHeuristics';
 import { DEFAULT_LOCALE, type Locale } from '../../../src/i18n/locales';
+import { stripMedicalDisclaimer } from '../../../src/shared/ai/disclaimers';
 import {
   buildScoreSources,
   sanitizeExcellentExamples,
@@ -321,6 +322,16 @@ export async function scoreTranscript(
     // Only the five known dimensions, as cleaned strings — an empty or
     // malformed answer stores nothing, and the scorecard hides the section.
     const excellentExamples = sanitizeExcellentExamples(rawExamples);
+    // No AI health disclaimer in the coaching text (see disclaimers.ts).
+    const clean = (v: unknown) => (typeof v === 'string' ? stripMedicalDisclaimer(v) : v);
+    if ('critique' in modelFields) modelFields.critique = clean(modelFields.critique);
+    if ('betterAlternative' in modelFields) modelFields.betterAlternative = clean(modelFields.betterAlternative);
+    const notes = modelFields.perDimensionNotes;
+    if (notes && typeof notes === 'object' && !Array.isArray(notes)) {
+      modelFields.perDimensionNotes = Object.fromEntries(
+        Object.entries(notes as Record<string, unknown>).map(([k, v]) => [k, clean(v)]),
+      );
+    }
     // The papers behind this feedback, from what the scorer was actually
     // given. The critique names none of them; the scorecard lists these.
     const sources = buildScoreSources(retrieved);

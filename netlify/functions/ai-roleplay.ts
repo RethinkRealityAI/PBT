@@ -36,6 +36,7 @@ import {
   buildCustomerSystemPrompt,
   END_SIMULATION_TOKEN,
 } from '../../src/data/knowledge/promptBuilders';
+import { stripMedicalDisclaimer } from '../../src/shared/ai/disclaimers';
 import { MODEL_TEXT } from '../../src/shared/ai/models';
 import {
   AI_LIMITS,
@@ -163,7 +164,8 @@ export default async (req: Request): Promise<Response> => {
         // so the UI still has something to render.
         parsedOut = { text: raw };
       }
-      const text = (parsedOut.text ?? '').trim();
+      // A role-play owner never adds an AI health disclaimer (see disclaimers.ts).
+      const text = stripMedicalDisclaimer((parsedOut.text ?? '').trim());
       if (!text) throw new Error('Empty response from AI');
       const emotion: AiEmotion =
         parsedOut.emotion === 'green' || parsedOut.emotion === 'yellow'
