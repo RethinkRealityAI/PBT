@@ -14,6 +14,7 @@
  * an overlay. `examples` / `rootConcerns` / `watchOuts` are prompt-only and
  * deliberately have no translation.
  */
+import { localizedBreed } from './breeds';
 import {
   DIFFICULTY_DESCRIPTIONS,
   DIFFICULTY_LABELS,
@@ -237,7 +238,12 @@ export function localizedSessionSummary(
     englishTitle = canonicalCategory(pushbackId)?.title;
   }
   if (!englishTitle || !summary.startsWith(englishTitle)) return summary;
-  return localizedPushbackLabel(pushbackId, locale, team) + summary.slice(englishTitle.length);
+  // "Title · Breed": the breed part reads in the locale too when it's a name
+  // the app offers (see breeds.ts); anything else after the title stays.
+  const rest = summary.slice(englishTitle.length);
+  const breedPart = rest.match(/^ · ([^·]+)$/);
+  const tail = breedPart ? ` · ${localizedBreed(breedPart[1], locale)}` : rest;
+  return localizedPushbackLabel(pushbackId, locale, team) + tail;
 }
 
 /**

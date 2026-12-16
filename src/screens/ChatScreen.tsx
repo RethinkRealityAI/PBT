@@ -1,3 +1,4 @@
+import { localizedBreed } from '../i18n/dataL10n/breeds';
 import {
   useCallback,
   useEffect,
@@ -229,6 +230,14 @@ function ScenarioDetailsPanel({
   const dark = useTheme().resolvedTheme === 'dark';
   // Display-only view — canonical `scenario` keeps feeding prompts/paging.
   const view = localizedScenario(scenario, locale);
+  // The owner's objection notes have no French field: in French they'd show
+  // in English, so the details fall back to the objection's own (translated)
+  // line instead. The AI still gets the notes as written.
+  const notesInLocale = locale === 'fr' ? undefined : scenario.pushbackNotes;
+  const contextText =
+    view.context ??
+    notesInLocale ??
+    (locale === 'fr' && scenario.pushbackNotes ? view.pushback.example : undefined);
   return (
     <AnimatePresence>
       {open && (
@@ -357,7 +366,7 @@ function ScenarioDetailsPanel({
 
               {/* Meta chips row */}
               <div className="flex flex-wrap gap-2" style={{ marginBottom: 10 }}>
-                {[scenario.breed, localizedLifeStage(scenario.age, locale, scenario.species), localizedPersona(scenario.persona, locale)].map((tag) => (
+                {[localizedBreed(scenario.breed, locale), localizedLifeStage(scenario.age, locale, scenario.species), localizedPersona(scenario.persona, locale)].map((tag) => (
                   <span
                     key={tag}
                     style={{
@@ -392,10 +401,10 @@ function ScenarioDetailsPanel({
                 {t('chat.details.objectiveText')}
               </p>
 
-              {(scenario.context ?? scenario.pushbackNotes) && (
+              {contextText && (
                 <p style={{ margin: '0 0 10px', fontSize: 13, lineHeight: 1.5, fontWeight: 600, color: 'var(--pbt-text)' }}>
                   <strong style={{ fontWeight: 800 }}>{t('chat.details.contextLabel')}</strong>{' '}
-                  {view.context ?? scenario.pushbackNotes}
+                  {contextText}
                 </p>
               )}
               <p
@@ -410,7 +419,7 @@ function ScenarioDetailsPanel({
                 <strong style={{ fontWeight: 800 }}>{t('chat.details.openingLabel')}</strong>{' '}
                 <em style={{ fontWeight: 600, color: 'var(--pbt-text)', fontStyle: 'italic' }}>
                   {getLocalizedOpeningLine(scenario, locale) ||
-                    scenario.pushbackNotes ||
+                    notesInLocale ||
                     // Canned example copy is dog-worded ("My dog already
                     // eats fine…") — re-worded for a cat scenario.
                     adaptPetWords(

@@ -36,6 +36,8 @@ import {
   type ScenarioSpecies,
 } from '../shared/scenarios/species';
 import { useT } from '../i18n/useT';
+import { localizedBreed } from '../i18n/dataL10n/breeds';
+import type { Locale } from '../i18n/locales';
 import { useLanguage } from '../app/providers/LanguageProvider';
 import {
   localizedLifeStage,
@@ -50,8 +52,13 @@ const CUSTOM_PUSHBACK = PUSHBACK_CATEGORIES.find((c) => c.id === 'custom')!;
 /** Quick-pick breed chips shown per animal (the field stays free text). */
 const BREED_CHIP_COUNT = 6;
 
-function breedChips(species: ScenarioSpecies): readonly string[] {
-  return POPULAR_BREEDS[species].slice(0, BREED_CHIP_COUNT);
+function breedChips(species: ScenarioSpecies, locale: Locale): readonly string[] {
+  return POPULAR_BREEDS[species].slice(0, BREED_CHIP_COUNT).map((b) => localizedBreed(b, locale));
+}
+
+/** The first suggested breed for an animal, in the trainee's language. */
+function defaultBreed(species: ScenarioSpecies, locale: Locale): string {
+  return localizedBreed(POPULAR_BREEDS[species][0], locale);
 }
 
 /**
@@ -79,7 +86,7 @@ export function CreateScreen() {
 
   // Default matches the first quick-pick chip so it renders as selected
   // on load instead of an orphan value no chip highlights.
-  const [breed, setBreed] = useState(() => POPULAR_BREEDS[species][0]);
+  const [breed, setBreed] = useState(() => defaultBreed(species, locale));
   const [weight, setWeight] = useState('');
   const [age, setAge] = useState<LifeStage>(LIFE_STAGES[2]);
   const [pushbackId, setPushbackId] = useState<string>(PUSHBACK_CATEGORIES[0].id);
@@ -149,8 +156,8 @@ export function CreateScreen() {
     // Swap the breed only when it is still one of the previous animal's
     // suggestions — a breed the trainee typed is theirs to keep.
     const trimmed = breed.trim();
-    if (trimmed === POPULAR_BREEDS[species][0] || breedChips(species).includes(trimmed)) {
-      setBreed(POPULAR_BREEDS[next][0]);
+    if (trimmed === defaultBreed(species, locale) || breedChips(species, locale).includes(trimmed)) {
+      setBreed(defaultBreed(next, locale));
       setBreedError(null);
     }
     // A category with nothing for the new animal gives way to the first one
@@ -575,7 +582,7 @@ export function CreateScreen() {
                 </div>
               )}
               <div className="mt-3 flex flex-wrap gap-2">
-                {breedChips(species).map((b) => (
+                {breedChips(species, locale).map((b) => (
                   <Chip key={b} active={b === breed} onClick={() => setBreed(b)}>{b}</Chip>
                 ))}
               </div>
